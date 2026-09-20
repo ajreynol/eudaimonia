@@ -666,8 +666,8 @@ Merged upstream 2026-08-30. What it bought, applied here:
       what is in the files rather than what has been built, so a proof counts as
       soon as it is written.
 - [ ] **Decide whether to move the anoieu pin, which is now coupled to the
-      README.** `ANOIEU_REV` is `dc2c613` (2026-08-31), **181 commits** behind
-      anoieu's head, and two things have moved under it since:
+      README.** `ANOIEU_REV` is `dc2c613` (2026-08-31), **209 commits** behind
+      anoieu's head as of 2026-09-20, and two things have moved under it since:
 
       * **the checker's path** — `tools/policy_check.py` at the pin,
         `scripts/policy_check.py` on their main since 2026-09-15. Handled:
@@ -686,9 +686,13 @@ Merged upstream 2026-08-30. What it bought, applied here:
       *both* the pinned checker and anoieu's head checker.
 
       What a person decides: whether to bump. It is not a link fix. It moves
-      this repository onto 181 commits of policy it has never been held to, and
-      anoieu's `D16` asks that a pin only move to a commit where their CI is
-      green — which is a judgement about their tree that nothing here can make.
+      this repository onto a long run of policy it has never been held to — 191
+      commits to the `154228a` candidate, 209 to their head — and anoieu asks
+      that a pin only move to a commit where their CI is green, which is a
+      judgement about their tree that nothing here can make.
+      [`docs/maintenance.md`](docs/maintenance.md) carries what has been
+      established about `154228a` and the pin-or-contract choice that comes
+      first.
 
 - [ ] **Size reporting**: Logos's `scripts/cpc-loc-summary.py` sizes the
       specification, the checker, the parser and the proof separately, which is

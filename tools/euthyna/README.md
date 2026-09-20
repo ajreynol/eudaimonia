@@ -30,10 +30,15 @@ correct the account, it asks it what it is made of.
 Euthyna lives in this repository and shares its public report site.
 
 **Not an island.** On 2026-09-18 the maintainer asked for the reports to be
-advertised and easy to share externally. This replaces the earlier isolation
-policy: the parent links here and a dedicated workflow publishes the reports.
-For compatibility with the parent's pinned policy checker, the declaration is
-also recorded in its required format:
+advertised and easy to share externally: the parent links here and a dedicated
+workflow publishes them. **The shared policy asks for nothing on that account** —
+a child's boundaries are explicit and isolation is optional, advertised is the
+default, and documented shared dependencies are permitted. What still asks for
+something is the *checker*, which carries the older island-exception wording on
+anoieu's current revision as well as at the commit this repository pins, and
+which kanon's policy page records as a known gap between the two. So the
+declaration below stays until that closes; it is a line written for a program,
+not a claim about this project's standing:
 
 ```text
 rule 10: advertised by the parent; built and published by dedicated report CI.
@@ -48,8 +53,13 @@ rule 10: advertised by the parent; built and published by dedicated report CI.
 
 It sits here because the questions it asks are the ones this repository was
 built out of, and because a finding worth having is worth having near the work
-it bears on. It is not here because anything depends on it. If Euthyna were
-deleted tomorrow, nothing in Eudaimonia would notice.
+it bears on. Nothing in the framework depends on it: the generator, the
+templates, the installers and the checker CI would all behave identically
+without it. **What would notice its deletion is the published side** — the
+front page's report links, the documentation index's row, and
+`.github/workflows/reports.yml`, which builds and deploys the site. Removing
+this child means handling those three, not assuming that deletion changes
+nothing.
 
 The research connection is in what is learned. Eudaimonia
 generalizes a checker away from its calculus; how far that can go is a

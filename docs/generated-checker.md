@@ -62,7 +62,7 @@ scripts/run-ci.sh hygiene   # what is still `sorry`
   <Format>/Parser.lean         parser. Independent of the calculus.
 
   <Calculus>.lean            the calculus library root
-  <Calculus>/                the calculus: 23 modules, G / F / H (see below)
+  <Calculus>/                the calculus: 25 modules, G / F / H (see below)
     Proofs/Rules/            one file per rule of the signature
     Proofs/RuleSupport/      what every rule statement is written against
 
@@ -154,6 +154,14 @@ adopting Logos's answer is always available and never assumed. Where that
 balance should sit is a decision for whoever is building the checker, and
 changing it means changing the templates rather than working around them.
 
+The inventory below groups the calculus library three ways. **G** is written by
+the compiler from your signature and overwritten on every install. **F** is
+copied in from Logos working, and you do not edit it. **H** is the theorem
+layer the rule proofs stand on — ported and proven where it generalizes, a stub
+where it is a design decision your calculus should own. The group is about
+*where a file comes from*; whether a particular file is finished is the
+`GENERATED` / `PROVEN` / `FINISHED` / `OPEN` header it carries.
+
 ```text
 <Calculus>/
   SmtEval.lean            G  primitives the embedding is evaluated over
@@ -180,6 +188,9 @@ changing it means changing the templates rather than working around them.
                                    H  ** cannot be inherited **
   Proofs/NonVacuity.lean           H  a well-formed model exists
   Proofs/Canonicity.lean           H  literals evaluate to normal form
+  Proofs/TypeDefaults.lean         H  an inhabited well-formed type has a
+                                      typed canonical default
+  Proofs/TypePredicates.lean       H  type inhabitation and value canonicity
   Proofs/RuleSupport/Support.lean  H  what rule statements are stated against (a stub)
   Proofs/CheckerCore.lean          H  correctness of the core, rule-agnostic
   Proofs/Rules/                  G+H  statement generated, proof yours

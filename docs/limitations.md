@@ -84,8 +84,8 @@ that *uses* that vocabulary while generating nothing that *defines* it.
 
 In Logos the corresponding file is 1,120 lines, and `Proofs/Checker.lean` — the
 soundness proof it feeds, 901 lines — is the same in the 591-rule package and
-the 5-rule one apart from the two import lines that name the package. Read at
-`be47912`, 2026-09-15. Neither is calculus-specific. Seeding them is
+the 5-rule one apart from the two import lines that name the package. Re-read at
+`c8165b2a`, 2026-09-20. Neither is calculus-specific. Seeding them is
 [item 5](eoc-requests.md) of the wish list and the top priority there: it is the
 one item that removes work rather than overhead.
 
@@ -112,11 +112,18 @@ smaller theorem for a checker that takes it. That is
 
 ## The compiler is pinned to one commit, and taking a newer one is a judgement
 
-`ETHOS_VERSION` is `8dc85c4`, which is the `ethos-0.2.4` tag on cvc5/ethos and
-is also the head of `main`, read on 2026-09-17. **The pin follows `main`**,
-because that is where a released commit carrying `--calc-name` and
-`--smt-semantics` is — the two options that make the calculus name and the
-SMT-LIB semantics the user's to choose rather than the compiler's.
+`ETHOS_VERSION` is `8dc85c4`, which is the `ethos-0.2.4` tag on cvc5/ethos.
+**The pin follows `main`**, because that is where a released commit carrying
+`--calc-name` and `--smt-semantics` is — the two options that make the calculus
+name and the SMT-LIB semantics the user's to choose rather than the compiler's.
+
+**`main` has since moved and the pin has not**, read on 2026-09-20: two commits
+ahead at `04a9b4d4`, and the whole of what changed in
+`tools/eoc/semantics/smt.eos` is one comment line repointing a reference to a
+document that moved. That is a fact about the delta rather than a
+recommendation — `driver.py` and `sem_compile.py` moved too, so what the
+compiler generates may have moved with them, and the paragraph below is why
+nothing here advances the pin on its own.
 
 The commit is not the whole pin. `install/defs/smt.eos` is a snapshot of that
 commit's semantics, and the format is still changing, so the two move together —

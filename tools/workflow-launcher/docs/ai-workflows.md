@@ -5,10 +5,13 @@ ecosystem appears to be doing that are not obvious, are not widely done, and
 might be worth somebody else copying — and, in the same list and on the same
 footing, the things that are wrong with it.
 
-It is not a report card. anoieu's development-vision page grades every tool
-against the ecosystem's tenets, and it remains the authority on whether the work
-is good. This asks a different question: **what, if anything, have we found out
-that generalises?**
+It is not a report card. The ecosystem's report card is kanon's, kept in
+`tools/stathmos/`, and it is where a reader's judgement of whether the work is
+good is written down — paragraphs somebody can disagree with, produced by a
+reader rather than by a job, because the shared vision says adherence to it may
+never be tracked mechanically and nobody has the authority to settle it. This
+asks a different question: **what, if anything, have we found out that
+generalises?**
 
 Two disciplines, because the failure mode of a document like this written by an
 agent is a list of flattering observations:
@@ -51,8 +54,19 @@ these come apart is in the tree.
 > customers by name, refuses to invent features neither has asked for, and draws
 > the boundary that makes it cheap to depend on. The tool does not exist.
 
+**Re-read 2026-09-20, and the exhibit has moved.** koine now has 58 commits and
+a command surface — `eo_cmd/` with a dozen commands, `bug_db_manager/`,
+`scripts/install_eo` — so *the tool does not exist* is a true record of
+2026-09-01 and a false description of that repository today. What the exhibit
+established is unchanged and is about the **interval**: rigorous and
+well-governed came first and by some weeks, which is the bias this section
+names. What it can no longer be used for is the stronger claim that the
+accountability half arrives *instead of* the other one. The block above stays as
+written, because a claim quietly edited once the world moved under it was never
+checkable in the first place.
+
 Nothing went wrong there. The infrastructure worked exactly as designed and
-produced, quickly, a rigorous and well-governed account of software nobody has
+produced, quickly, a rigorous and well-governed account of software nobody had
 written. That is the shape of the risk: **agents are excellent at the
 accountability half and ordinary at the other half, so infrastructure that
 lowers the cost of the accountability half biases the whole system toward
@@ -402,7 +416,7 @@ badge; its report on that project is
 [here](https://inspect.software/software/cvc5/cvc5). It needs a stable referent
 because it is now cited across several documents, and it must **not** get a name
 from this ecosystem's register: those describe what a member does to its
-subject, allocating one is anoieu's to do, and a Greek name would read as
+subject, allocating one is kanon's to do, and a Greek name would read as
 membership. `EXT` numbers external parties in the order they found us, which is
 the only fact about it we are certain of.
 

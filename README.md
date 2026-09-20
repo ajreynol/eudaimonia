@@ -141,6 +141,14 @@ Only the calculus varies. Every checker this generates:
   assumptions are unsatisfiable. Not equivalence, not model finding.
 - keeps an **unverified parser** in the trusted base, deliberately, and does not
   check the proof against an original input problem.
+- takes the producer's word for **which signature the proof was written
+  against**. A proof file names rules and does not identify the signature they
+  come from, and nothing here checks that it is the signature the checker was
+  generated from. Same rule name, different rule text, and the proof checks —
+  against *our* rule, and the verdict is about our rule. Keeping the two
+  together is the producer's obligation; the seam this repository does police is
+  the one below it, where `regeneration` requires the package to come back
+  byte-for-byte from the signature it was installed from.
 
 If your calculus is a Eunoia signature over SMT-LIB, this is the right tool. If
 it is not, the honest answer is that it is not.
@@ -407,7 +415,7 @@ Logos's.
 
 ```text
 <Checker>/                 <- the generated project, standalone
-  <Calculus>/                the calculus: 23 modules + one file per rule
+  <Calculus>/                the calculus: 25 modules + one file per rule
   <Format>/                  reading the proof format   (--format-name)
   install/                   signature, semantics, and the compiler
   scripts/ docs/ test/       build, check, document, regress
@@ -478,9 +486,11 @@ docs/                      every document, one row each in docs/README.md
   discussion.md              the channel to the other tools in the ecosystem
   autarkeia.md               the state this framework is aimed at, and what
                              the word may not be used for
-tools/                     child projects: research whose subject is outside
-                           this tool, importing nothing from it and imported
-                           by nothing. Deleting one changes nothing here
+tools/                     child projects: each with its own charter, question
+                           and stated boundaries. Most are isolated from the
+                           framework and deleting one changes nothing; euthyna
+                           is not — the reports linked above are its work and
+                           a workflow publishes them
 TODO.md                    what Logos has that a generated checker still needs
 ```
 
@@ -573,7 +583,7 @@ proven nothing.
 Upstream modularity work is tracked and adopted as it lands, and pushed for
 where it is missing. In Logos, `Proofs/CheckerState.lean` is **1,399 lines and
 the same in the 591-rule package and the 5-rule one**, apart from the eight
-import lines that name the package — read at `be47912`, 2026-09-15. That is
+import lines that name the package — re-read at `c8165b2a`, 2026-09-20. That is
 precisely what makes a file inheritable by a generated checker rather than
 maintained per calculus. `docs/eoc-requests.md` is the running list of where
 that work still has to happen upstream, ranked.

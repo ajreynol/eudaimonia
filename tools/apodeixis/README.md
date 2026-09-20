@@ -117,10 +117,10 @@ things stand, and is not an argument that the project deserves to continue.
 
 ### The gate is local; the reasoning should not be
 
-Nothing in the ecosystem's shared policy produced any of the above. That policy
-has an argued position on what may be *said* about somebody else's code and
-nothing on what may be *taken* from it, and this project found the gap by walking
-into it.
+Nothing in the ecosystem's shared policy produced any of the above. When this
+gate was written that policy had an argued position on what may be *said* about
+somebody else's code and nothing on what may be *taken* from it, and this
+project found the gap by walking into it.
 
 So the reasoning has been offered upward, as a proposal, in the parent's standing
 channel to the ecosystem — [`docs/discussion.md`](../../docs/discussion.md), topic
@@ -128,6 +128,21 @@ channel to the ecosystem — [`docs/discussion.md`](../../docs/discussion.md), t
 no correspondence channel, precisely so that speculative work cannot open a
 conversation somebody else has to answer. A person carried it, through the
 parent, which is the only route there is.
+
+**The input side now has a rule, and it is in the laws.**
+[LAW 9](https://github.com/ajreynol/kanon/blob/main/docs/laws.md#law-9--external-research-release-publication-and-permitted-comparisons)
+governs what may be inspected and tracked: an outsider must be **both** a public
+tool and published research, work that is neither cannot be inspected or tracked
+at all, and owners may volunteer their own. Alethe is public and published, so
+the target here is inside what that law permits. Read in kanon's tree on
+2026-09-20, after they said so in answering `D1`.
+
+**That does not open this gate.** The law's ordinary release-and-publication
+route is weaker than the two commitments above, which is exactly the case the
+paragraph below was written for. epikrisis reached the same reading
+independently in reviewing this project: the laws did not silently open this
+gate, and a local commitment stricter than the shared rule is not evidence that
+the shared rule demands it of anybody else.
 
 If the ecosystem settles on something stricter, this project adopts it. If it
 settles on something weaker, or declines to settle at all, the gate above stands
@@ -337,9 +352,10 @@ loses a data point and keeps working.
 
 ## The ledger, and the fact that the subject is the parent
 
-The repository policy is that nothing leaves an island by machine: a research
-project accumulates candidate feedback inside its own directory, and a person
-decides when and whether any of it is carried anywhere.
+The repository policy is that a child project's cross-repository feedback goes
+through its parent, and that what it may do on its own is accumulate a ledger
+of candidates inside its own directory; a person decides when and whether any of
+it is carried anywhere.
 
 The usual shape of that is a finding about a third party's file, carried through
 the reporting workflow with an id and a state. **This project's subject is the

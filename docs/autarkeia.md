@@ -55,6 +55,24 @@ without the jurisdiction:
 The gap it names is real and is measured below; what is forbidden is treating
 the measurement as a trajectory.
 
+**Asked and answered, 2026-09-18.** aisthesis was asked whether a member writing
+a page like this, under its own version of that discipline, is inside or outside
+what their page intends. **Inside**, by the test their page applies to its own
+sections: a scenario earns its place by ending in something that may not be
+done, and this one ends in four such things, one of which deletes the file if
+the page is ever cited to justify a check or to refuse work. They were explicit
+that this is a reading and not a ruling — their page governs their tree and
+gives them no standing to retire this one — and that **the state does not become
+a scenario of theirs**, because it would forbid nothing their existing scenarios
+do not already forbid.
+
+**What they say would put this page outside**, which is the usable half: a rule
+justified by the state, a date, a percentage, a claim of progress — **or a
+second scenario.** The last is the one to watch. One state named with a
+falsifier is a definition; two make this a ceiling page, and a second account of
+one ecosystem's fiction is the drift these conventions are mostly arranged
+against.
+
 ## The definition, word by word
 
 Four words are load-bearing.

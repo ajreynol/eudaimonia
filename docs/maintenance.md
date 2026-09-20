@@ -24,6 +24,14 @@ repository of its own; `new_checker/checkers/` here is scratch space and git ign
 **Not the compiler.** `ethos-eoc` is cvc5's, and what this repository wants from
 it is a ranked list in [`eoc-requests.md`](eoc-requests.md) rather than a patch.
 
+**How it builds: ambitious in functionality, unambitious in implementation**,
+with the implementation limits counted rather than preferred. The reason is the
+failure mode rather than a taste for small things: a tool goes wrong by
+absorbing judgement into code, where nobody can argue with it, and one that has
+done so looks better rather than worse. The dumber implementation is the one
+whose errors are visible. [`tools/workflow-launcher/docs/ai-workflows.md`](../tools/workflow-launcher/docs/ai-workflows.md)
+records the worked cases that produced the rule.
+
 ## Where to look first
 
 | you want to | read |
@@ -62,6 +70,18 @@ python3 <a-checkout-of-anoieu>/scripts/policy_check.py --policy-version 1 --root
 On a push it is [`../.github/workflows/anoieu.yml`](../.github/workflows/anoieu.yml)
 that runs it, against the commit that file pins.
 
+**One thing that check cannot see, and nothing else does either.** It resolves
+every committed path and every anchor in this tree and **skips every `http`
+target**, which its own *not checked* list says in those words. So a link into
+another repository in this ecosystem is the one link nothing checks from either
+end: their build does not see our links, and ours cannot see their paths. When
+a page here cites another tree, pin it to a commit or expect to repair it by
+hand. Asked about it, kanon undertook on **2026-09-18** that a notice
+announcing a move will name the paths, old and new, and published the table for
+the move that prompted the question; anoieu published one for theirs the day
+after. That is what makes the repair cheap rather than invisible, and it is the
+only warning this repository is going to get.
+
 ## What only a person does
 
 An agent may prepare every one of these and may take none of them.
@@ -82,6 +102,19 @@ work.
 is worth publishing, whether a child has earned its keep. An agent asked
 *should you hold X* will find the case for X, because finding it is what it was
 asked to do.
+
+Where the last of those stands today, so that an agent asked does not have to
+reconstruct it: **the publishing stance is *not yet*, with no disagreement
+recorded.** The ecosystem's register of what is worth a paper says *not yet*
+for this repository and names what would change it — a second calculus, from
+somebody who did not write the template. That is the right condition and it is
+not met: every calculus a checker has been generated for here was chosen or
+written by somebody who already knew the shape it had to fit — CPC, a cut-down
+CPC, and two starter signatures written here to exercise particular paths. A
+template with one instance is a design, and the paper's claim about generality
+would be a prediction made by the people who made the prediction. There is no
+`report/` and there should not be one yet. Each child project states its own
+stance in its own README, and all of them are `no` or `not yet`.
 
 ## The `anoieu` pin
 
@@ -117,11 +150,13 @@ decision**, which is 191 commits of policy this tree has never been held to.
 member to name a **contract** instead of a checker commit, calling anoieu's
 shared workflow: the obligations are fixed and the implementation is free to
 move, so a build can go red with nothing committed here. Read in the sibling
-checkouts on **2026-09-18**, of the nine members other than this one: four —
-epikrisis, kanon, koine and logos — are on the contract form; aisthesis and
-eschaton pin `154228a`; tachyon pins `442bb67`; dokimasia pins `87ad6825`
-through its own lock file; anoieu runs its own checker. So `154228a` is one of
-three live pins rather than *where everybody went*, and the real choice here is
+checkouts on **2026-09-20**, of the ten members other than this one plus the
+president: seven — epikrisis, eunoia, kanon, koine, logos, paideia and tachyon
+— are on the contract form; aisthesis and eschaton pin `154228a`; dokimasia
+pins `87ad6825` through its own lock file; anoieu runs its own checker. Tachyon
+moved off its own pin since the previous reading on 2026-09-18, and eunoia and
+paideia joined on the contract. So `154228a` is one of two live pins rather
+than *where everybody went*, and the real choice here is
 **pin or contract** before it is *which commit*. Either is a person's, and the
 maintenance note on the front page says which form this repository is on so that
 a reader of a red build knows what could have moved.
