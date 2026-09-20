@@ -10,7 +10,7 @@ agreed**. Every page below describes work that has not started and may never.
 | document | what it is for |
 | --- | --- |
 | [`hypotheses.md`](hypotheses.md) | The seven places the framework and the target are expected to meet badly, written before any run, with the grading a break is assigned. |
-| [`method.md`](method.md) | How a run is done, the three rules that keep it from measuring the wrong thing, and what a green run does and does not mean. Goal 3. |
+| [`method.md`](method.md) | How a run is done, the rules that keep it from measuring the wrong thing — including what a run records about where the target's material was published — and what a green run does and does not mean. Goal 3. |
 
 And two directories that are not documentation and are where the work is:
 

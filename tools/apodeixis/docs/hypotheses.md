@@ -17,6 +17,16 @@ is not a plan in progress: [the gate](../README.md#the-gate) has not opened, so
 none of these predictions is being tested, and if the Alethe maintainers ask for
 this page to change or to go, it changes or goes.
 
+**What it does not carry is the citation, and from here on that is required.**
+It names its sources by description rather than by edition, so no reader can
+check which document was read — and [LAW 9](https://github.com/ajreynol/kanon/blob/main/docs/laws.md#law-9--external-research-release-publication-and-permitted-comparisons) turns on that evidence, as
+[zetesis's review of it](https://github.com/ajreynol/epikrisis/blob/main/tools/zetesis/docs/laws-2026-09-20.md) sets out. Material entering this directory from
+here on records the document, edition and date it was read from;
+[`method.md`](method.md#the-rules) has it in full. **This page is not
+retrofitted**, having been written on 2026-09-01 before the rule existed: a
+citation reconstructed afterwards is evidence of nothing. What it says about its
+sources stands, and is confirmed against the specification before use.
+
 **How to read a prediction that turns out wrong.** A hypothesis that does not
 break is not a nuisance; it is the more valuable half of the result, because it
 converts *the framework is probably narrow here* into *the framework is general
@@ -25,8 +35,9 @@ happened, and are never quietly deleted.
 
 ## The grading
 
-Every entry resolves to one of four, and the distinction is the whole point of
-keeping a ledger rather than a list of complaints:
+Every entry carries one of these four, or the fifth value below when none of
+them fits, and the distinction is the whole point of keeping a ledger rather
+than a list of complaints:
 
 | grade | what it means |
 | --- | --- |
@@ -35,10 +46,20 @@ keeping a ledger rather than a list of complaints:
 | **silently wrong** | it accepts and proceeds while meaning something other than what the calculus means. The only grade that is always the framework's problem |
 | **disproportionate** | it works, and the cost of making it work is out of all proportion to what was asked |
 
-A prediction that resolves to *the calculus's fault* — the target asks for
-something no framework of this kind could give — is a fifth outcome and is
-recorded as such, with the argument, because it is the answer most likely to be
-self-serving.
+**There is no grade that blames the calculus.** An entry can fit none of the
+four — the framework did nothing this project can name, and the remaining
+explanation is that the target asks for something no framework of this kind
+could give. That is a judgement [the charter](../README.md#the-charter) puts out
+of scope, and the answer most likely to be self-serving, since it is the one
+that lets the framework off.
+
+It is graded **unattributed** instead: the attempt, why none of the four fits,
+and the argument pointing at the calculus, all kept and stopped there. No
+verdict is drawn, it is not a finding against Alethe's specification, and since
+it describes Alethe it is shown to the maintainers first, under
+[the gate](../README.md#the-gate). **Nor is this a licence to blame the probe** —
+an entry pushed onto the rendering or the framework to avoid an empty grade is
+the same error pointing the other way.
 
 ## H1 — a step concludes a clause, not a formula
 

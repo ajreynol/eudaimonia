@@ -40,6 +40,16 @@ line, the parent's commit, the compiler pin it built against, and the fragment
 the signature was at. A finding whose provenance is *"it did this last week"* is
 not a finding.
 
+**4. The source is cited by edition, not by name.** Every piece of the target's
+material entering this directory records the document it came from — edition or
+version, date, and where it was read — beside the rendering that used it. *The
+published specification* is a description rather than a citation and cannot be
+checked, while [LAW 9](https://github.com/ajreynol/kanon/blob/main/docs/laws.md#law-9--external-research-release-publication-and-permitted-comparisons) turns on release and publication evidence.
+**Whether the target qualifies is a person's to establish before the gate
+opens**; this only makes sure what they would need is written down by whoever
+used it, while they still know. It runs forward: earlier pages say so and are
+not retrofitted.
+
 ## A run
 
 Four stages, and each one can produce ledger entries. Stopping at any of them is
@@ -58,9 +68,12 @@ ledger entries.
 ## What counts as a break
 
 The four grades are in [hypotheses.md](hypotheses.md) — *refused*,
-*mis-shaped*, *silently wrong*, *disproportionate* — and the grading is done
-when the entry is written rather than at the end, because a grade assigned after
-the conclusion is known is a grade assigned to support it.
+*mis-shaped*, *silently wrong*, *disproportionate* — together with
+[*unattributed*](hypotheses.md#the-grading), which is what an entry carries when
+none of the four fits and the only remaining explanation is one this project has
+no standing to reach. The grading is done when the entry is written rather than
+at the end, because a grade assigned after the conclusion is known is a grade
+assigned to support it.
 
 Two entries that are **not** breaks, and both will be tempting:
 

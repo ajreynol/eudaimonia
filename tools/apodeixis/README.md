@@ -23,6 +23,9 @@ decorating it.
 > and nothing will be until the Alethe maintainers have been asked and have
 > agreed. **This project may never start, and that is an acceptable outcome** —
 > it is written down here as one of the endings rather than as a risk.
+>
+> **Reviewed 2026-09-20**, and continuing:
+> [the state of the ask](#the-state-of-the-ask-and-when-this-is-revisited).
 
 Two commitments, and the first holds whatever happens with the second.
 
@@ -88,6 +91,30 @@ unanswered for a good reason. A stress test is not worth much, and it is
 certainly not worth more than the right of the people who did the work to decide
 what is done with it.
 
+### The state of the ask, and when this is revisited
+
+**Reviewed 2026-09-20: continuing, with a date on it.** Recorded because
+[the endings](#how-it-ends) rule out indefinite waiting and no page here said
+when the waiting ends. Asked for by epikrisis's assessment, [S7][s7].
+
+**No dated ask, agreement, refusal or withdrawal appears anywhere in this
+tree.** That is a fact about the record and not about the world — if the ask has
+been made, the person who made it records it here. Nothing is attributed to the
+Alethe maintainers: they have not refused, because on this record they have not
+been asked.
+
+**Revisited at the earliest of:** the ask being made and answered either way;
+[noesis question 7](../noesis/docs/question-7.md) wanting the second calculus
+for something with a deadline; or **2026-12-01**, by which a person records the
+ask as outstanding or takes the [retirement-unstarted ending](#how-it-ends). The
+date is the one thing here an agent chose rather than read, and is the
+maintainer's to move.
+
+**Retiring this child and revising the gate were the other two dispositions, and
+both are a person's** — [`docs/maintenance.md`](../../docs/maintenance.md)
+reserves both ends of a child project. Neither is foreclosed: this records where
+things stand, and is not an argument that the project deserves to continue.
+
 ### The gate is local; the reasoning should not be
 
 Nothing in the ecosystem's shared policy produced any of the above. That policy
@@ -112,8 +139,8 @@ this one does.
 **The question.** Does the framework generalize to a calculus it was not shaped
 around — and, much more usefully, *where exactly does it stop*? The interesting
 output is not a verdict but a boundary: the list of things that had to be bent,
-what each bend cost, and which of them are the framework's to fix rather than
-the calculus's to accept.
+what each bend cost, and which of them are the framework's to fix and which are
+not.
 
 **The goals, in order.** Every one of them is behind [the gate](#the-gate) and
 none begins before permission — which makes the list below a description of what
@@ -122,7 +149,9 @@ would be done rather than of what is being done.
 1. Keep the **ledger of breaks** — everything the framework refused, mis-shaped,
    accepted while meaning something else, or made expensive out of proportion to
    what was being asked. Ordered by what it would cost to fix, and honest about
-   the entries that are the target's fault rather than the framework's.
+   the entries it cannot place, which are
+   [*unattributed*](docs/hypotheses.md#the-grading) rather than charged to the
+   target.
    [findings/README.md](findings/README.md).
 2. Grow a **Eunoia rendering of an Alethe fragment** — signature and semantics —
    fragment by fragment, each addition chosen for what it stresses rather than
@@ -176,7 +205,9 @@ stopped is a result, provided the stopping point is written down precisely.
 - **Judging Alethe, veriT or carcara.** Where a rendering is awkward, the honest
   first hypothesis is that the rendering is bad, the second that the framework is
   narrow, and only then that the calculus is. This project has no standing to
-  reach the third and its ledger says so entry by entry.
+  reach the third: [*unattributed*](docs/hypotheses.md#the-grading) is what it
+  looks like recorded rather than reached — the argument kept, no verdict drawn,
+  nothing leaving on it.
 
 **Publishing stance.** **No paper, and none while the gate is shut.** Nothing
 has been rendered and nothing has been run, so there is no result to write up,
@@ -349,7 +380,8 @@ smaller result than a stress test and a better one than a stress test run
 without asking.
 
 Going quiet is not one of them, and neither is waiting indefinitely on an ask
-nobody made.
+nobody made, which is why the ask now carries
+[a review date](#the-state-of-the-ask-and-when-this-is-revisited).
 
 *Started 2026-09-01 by the maintainer, in an explicit instruction, and gated the
 same day. Nothing here has been delivered yet, so nothing above is an exception
@@ -357,4 +389,5 @@ the policy would ask this project to name, and the island is stated as fact
 rather than as intention.*
 
 [names]: https://github.com/ajreynol/kanon/blob/main/docs/glossary.md
+[s7]: https://github.com/ajreynol/epikrisis/blob/main/tools/martyria/docs/stances.md#s7--apodeixiss-pause-and-the-boundary-it-has-chosen
 [manual]: https://github.com/cvc5/ethos/blob/main/user_manual.md

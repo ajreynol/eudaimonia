@@ -40,7 +40,7 @@ One file per entry, `A<n>-<slug>.md`, with a header carrying:
 | **date** | when it was observed |
 | **run** | the run it came from: the fragment, the parent's commit, the compiler pin, the exact command |
 | **stage** | render, contract, generate, or build |
-| **grade** | refused, mis-shaped, silently wrong, disproportionate — or *the calculus's*, with the argument |
+| **grade** | refused, mis-shaped, silently wrong, disproportionate — or *unattributed*, with the argument and with no verdict drawn against the target |
 | **hypothesis** | which of `H1`–`H7` it bears on, or *unpredicted*, which is the interesting value |
 | **status** | open, confirmed, carried, withdrawn |
 
@@ -58,6 +58,10 @@ rate.
 - **Anything about Alethe.** A rendering that is wrong about the target is a
   defect in the probe. It gets an entry graded against this project, and it is
   not a finding against anybody's specification and is not published as one.
+  Where it can honestly be placed on neither, it is graded
+  [*unattributed*](../docs/hypotheses.md#the-grading) and **stops inside this
+  directory**: the argument is kept, no verdict is drawn, and the rule at the top
+  of this page applies before it goes anywhere.
 - **Ideas for the framework.** A break is an observation. What to do about it is
   the parent's decision and belongs in the parent's own roadmap, put there by a
   person.

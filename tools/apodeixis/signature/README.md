@@ -40,7 +40,7 @@ core that a refutation is expressible at all, then one fragment per hypothesis
 in [`../docs/hypotheses.md`](../docs/hypotheses.md), cheapest load first,
 contexts last.
 
-Three things are recorded with each addition, in the ledger rather than here:
+Four things are recorded with each addition, in the ledger rather than here:
 
 1. **what was skipped**, and why. Coverage is explicitly out of scope, so the
    omissions are the part a reader cannot reconstruct;
@@ -48,7 +48,10 @@ Three things are recorded with each addition, in the ledger rather than here:
    not after;
 3. **what the specification says**, where a reading of it is doing work. Every
    rendering is a reading of somebody else's document, and where the reading is
-   uncertain, that uncertainty belongs beside the rule and not in a footnote.
+   uncertain, that uncertainty belongs beside the rule and not in a footnote;
+4. **which published document was read** — edition or version, date and where,
+   as [`../docs/method.md`](../docs/method.md#the-rules) requires. Recorded by
+   whoever used it, at the time; reconstructed afterwards it establishes nothing.
 
 ## The contract comes first
 
