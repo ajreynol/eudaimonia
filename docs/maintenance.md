@@ -52,7 +52,7 @@ The repository launcher first runs `tests/test_layout.py`, which checks the
 standalone tool and launchers without downloading or building dependencies.
 Run those checks alone with `python3 -m unittest discover -s tests -p 'test_*.py'`.
 
-It generates a checker for six option configurations, installs each calculus,
+It generates a checker for seven option configurations, installs each calculus,
 and then runs **that project's own CI** — so what is tested is what a user gets
 rather than a script written to pass. It is what GitHub runs on every push and
 it takes a couple of minutes. Nothing else here substitutes for it.

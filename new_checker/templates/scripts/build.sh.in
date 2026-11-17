@@ -37,4 +37,12 @@ command -v lake >/dev/null 2>&1 || {
 }
 
 echo "==> lake build ${*:-(default targets)}"
+# Semantic and proof modules belong to the verification project, which supplies
+# Mathlib. Operational modules build from the dependency-free checker project.
+for target in "$@"; do
+  case "${target}" in
+    *.Proofs.*|*.ApiCorrect|*.ApiChecks|*.ModelWf|*.Spec|*.SmtReal|*.SmtModel*|*.SmtValueOrder)
+      cd "${repo_root}/verification"; break ;;
+  esac
+done
 exec lake build "$@"

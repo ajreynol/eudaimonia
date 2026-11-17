@@ -1,5 +1,5 @@
 # Lake build artifacts.
-/.lake/
+.lake/
 *.olean
 *.ilean
 *.trace

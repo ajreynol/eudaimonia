@@ -1,0 +1,5 @@
+module
+
+-- **GENERATED.** Replaced when the signature is installed.
+public import @CALCULUS@.SmtSyntax
+import all @CALCULUS@.SmtSyntax

@@ -22,4 +22,12 @@ module
 public import @CALCULUS@.@CHECKER@
 import all @CALCULUS@.@CHECKER@
 
-public section
+@[expose] public section
+
+namespace Eo
+
+/-- Available until a parser is installed; also used by --no-parser projects. -/
+def parseProof (_input : String) : Except String (List Term × CCmdList) :=
+  .error "The text parser is not installed. Reinstall the signature with --parser."
+
+end Eo

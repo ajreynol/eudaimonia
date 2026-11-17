@@ -107,16 +107,26 @@ no use to the checker and carrying them would put them in the trusted base for
 nothing. Only the proof-stack commands are kept, so the positions line up with
 the `CCmdList` a run was over.
 -/
-private def proofCommandLabels (proof : String) : List String :=
+private def proofSourceCommands (proof : String) : List (String × Bool) :=
   match @FORMAT@.Sexp.Parser.manySexps!.run proof with
   | .error _ => []
-  | .ok ss => (@FORMAT@.Parser.unwrapProof ss).filterMap label?
+  | .ok ss => ss.filterMap label?
 where
-  label? : @FORMAT@.Sexp -> Option String
-    | .expr (.atom "assume-push" :: .atom name :: _) => some s!"assume-push {name}"
-    | .expr (.atom "step" :: .atom name :: _) => some s!"step {name}"
-    | .expr (.atom "step-pop" :: .atom name :: _) => some s!"step-pop {name}"
+  stated (rest : List @FORMAT@.Sexp) : Bool := (@FORMAT@.Parser.splitConclusion rest).1.isSome
+  label? : @FORMAT@.Sexp → Option (String × Bool)
+    | .expr (.atom "assume-push" :: .atom name :: _) => some (s!"assume-push {name}", false)
+    | .expr (.atom "step" :: .atom name :: rest) => some (s!"step {name}", stated rest)
+    | .expr (.atom "step-pop" :: .atom name :: rest) => some (s!"step-pop {name}", stated rest)
     | _ => none
+
+/--
+The source labels of the commands represented in `CCmdList`, in the same order.
+A step stating its conclusion is two commands: the step, and the check of that
+conclusion.
+-/
+private def proofCommandLabels (proof : String) : List String :=
+  (proofSourceCommands proof).flatMap fun (label, stated) =>
+    if stated then [label, s!"the conclusion of {label}"] else [label]
 
 /-- Keep a diagnostic readable when the term it names is large. -/
 private def abbreviate (s : String) : String :=

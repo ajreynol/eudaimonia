@@ -18,7 +18,7 @@ it tests what a user actually gets, and it means a check added there is covered
 here automatically.
 
 Only the small examples are built. CPC is generated and installed but not built:
-that takes minutes and 591 rule files, and nothing about it exercises the
+that takes minutes and 614 rule files, and nothing about it exercises the
 generator that the small ones do not -- except `--mini`, which is CPC's alone,
 because CPC is the only calculus here whose full package is slow enough for a
 reduced one to earn its keep.
@@ -26,21 +26,25 @@ reduced one to earn its keep.
 Options:
   --jobs N     parallel compile jobs (default: all processors)
   --keep       keep the generated checkers instead of deleting them
+  --deps-dir DIR reuse an already built compiler dependency directory
+  --verification-deps DIR reuse a prepared verification project (Mathlib caches)
   --list       print the configurations and exit
   --quiet, -q  only the one-line verdicts, not each step's output
   -h, --help   show this message
 
-The Eunoia compiler is built once and shared by every configuration, which is
-what keeps this under a few minutes.
+The Eunoia compiler and prepared Mathlib dependencies are each shared by every
+configuration.
 USAGE
 }
 
-JOBS=""; KEEP=0; LIST=0; QUIET=0
+JOBS=""; KEEP=0; LIST=0; QUIET=0; REUSE_DEPS=""; REUSE_VERIFICATION=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --jobs) JOBS="${2:?}"; shift 2 ;;
     --jobs=*) JOBS="${1#*=}"; shift ;;
     --keep) KEEP=1; shift ;;
+    --deps-dir) REUSE_DEPS="$(cd "${2:?}" && pwd)" || exit 2; shift 2 ;;
+    --verification-deps) REUSE_VERIFICATION="$(cd "${2:?}" && pwd)" || exit 2; shift 2 ;;
     --list) LIST=1; shift ;;
     --quiet|-q) QUIET=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -101,6 +105,7 @@ CONFIGS=(
   "NoTheorems:Hello:examples/hello:--theorems none"
   "SomeTheorems:Hello:examples/hello:--theorems nonvacuity,modelwf"
   "Renamed:Hello:examples/hello:--format-name Fmt --no-parser"
+  "Custom:Scoped:examples/scoped:--no-cpc-invariants"
 )
 
 if [ "${LIST}" = "1" ]; then
@@ -116,10 +121,38 @@ rm -rf "${OUT}"; mkdir -p "${OUT}"
 echo "==> Building the Eunoia compiler once (shared by every configuration)"
 ./new-checker.sh --checker Shared --calculus Hello --spec examples/hello \
   --out "${OUT}" >/dev/null
-if ! run_logged "Eunoia compiler" "${OUT}/Shared" ./install/get-eo-compiler.sh --pinned --jobs "${JOBS}"; then
+if [ -n "${REUSE_DEPS}" ]; then
+  [ -f "${REUSE_DEPS}/eoc-env.sh" ] || { echo 'error: --deps-dir needs eoc-env.sh' >&2; exit 1; }
+  ln -s "${REUSE_DEPS}" "${OUT}/Shared/install/deps"
+elif ! run_logged "Eunoia compiler" "${OUT}/Shared" ./install/get-eo-compiler.sh --pinned --jobs "${JOBS}"; then
   echo "error: the compiler did not build." >&2; exit 1
 fi
 SHARED_DEPS="${OUT}/Shared/install/deps"
+
+# Reuse dependency sources and downloaded Mathlib objects, while each generated
+# project still compiles its own proof modules and checks its own rule contract.
+share_verification_deps() {
+  local source="$1" dest="$2" checker="$3"
+  mkdir -p "${dest}/.lake"
+  ln -s "${source}/.lake/packages" "${dest}/.lake/packages"
+  python3 - "${source}/lake-manifest.json" "${dest}/lake-manifest.json" "${checker}" <<'PYMANIFEST'
+import json, sys
+from pathlib import Path
+source, dest, checker = sys.argv[1:]
+data = json.loads(Path(source).read_text())
+data['name'] = checker + 'Verification'
+for package in data['packages']:
+    if package['type'] == 'path' and package['dir'] == '..':
+        package['name'] = checker
+Path(dest).write_text(json.dumps(data) + '\n')
+PYMANIFEST
+}
+if [ -n "${REUSE_VERIFICATION}" ]; then
+  share_verification_deps "${REUSE_VERIFICATION}" "${OUT}/Shared/verification" Shared || exit 1
+elif ! run_logged "Verification dependencies" "${OUT}/Shared" ./scripts/prepare-verification.sh; then
+  echo 'error: verification dependencies could not be prepared.' >&2; exit 1
+fi
+SHARED_VERIFICATION="${OUT}/Shared/verification"
 
 failed=()
 for cfg in "${CONFIGS[@]}"; do
@@ -136,6 +169,7 @@ for cfg in "${CONFIGS[@]}"; do
   fi
   rm -rf "${OUT}/${name}/install/deps"
   ln -s "${SHARED_DEPS}" "${OUT}/${name}/install/deps"
+  share_verification_deps "${SHARED_VERIFICATION}" "${OUT}/${name}/verification" "${name}"
 
   lower="$(printf '%s' "${calc}" | tr '[:upper:]' '[:lower:]')"
   if ! run_logged "${name}: install" "${OUT}/${name}" "./install/install-${lower}.sh" --jobs "${JOBS}"; then
@@ -154,23 +188,7 @@ for cfg in "${CONFIGS[@]}"; do
   echo "  ok ($(( $(date +%s) - start ))s)"
 done
 
-# The checker layer, which the per-project `modules` group cannot cover: the
-# generated dispatcher is excluded there because eoc emits a redundant wildcard
-# for a calculus whose rules are all plain `step` rules. Scoped has a step_pop
-# rule, so its dispatcher compiles -- and building it, plus everything
-# downstream, is what says Proofs/CheckerCore.lean still supplies what
-# RuleLemmas.lean needs.
-echo
-echo "############ checker layer (Scoped) ############"
-start=$(date +%s)
-if run_logged "Scoped: dispatcher and downstream" "${OUT}/Scoped" \
-     lake build Scoped.Proofs.RuleLemmas Scoped.Proofs.Checker Scoped.ApiCorrect; then
-  echo "  ok ($(( $(date +%s) - start ))s)"
-else
-  echo "  FAILED"; failed+=("checker-layer")
-fi
-
-# CPC is generated and installed but not built: minutes, and 591 rule files that
+# CPC is generated and installed but not built: minutes, and 614 rule files that
 # exercise the compiler rather than the generator.
 #
 # It is also the only configuration here that asks for --mini, because it is the

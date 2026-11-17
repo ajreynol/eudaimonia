@@ -12,6 +12,9 @@
 
 (define-symbol and (x y))
 
+; Deliberately outside the modeled fragment.
+(define-symbol opaque () :term opaque none)
+
 (define-symbol => (x y))
 
 ; Required whatever the calculus declares.

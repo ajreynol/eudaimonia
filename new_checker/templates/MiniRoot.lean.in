@@ -16,10 +16,8 @@ public import @MINI@.@CHECKER@
 import all @MINI@.@CHECKER@
 public import @MINI@.SmtEval
 import all @MINI@.SmtEval
-public import @MINI@.SmtModel
-import all @MINI@.SmtModel
-public import @MINI@.Spec
-import all @MINI@.Spec
+public import @MINI@.SmtTranslate
+import all @MINI@.SmtTranslate
 
 -- The proofs under `@MINI@/Proofs/` are deliberately not imported here: build
 -- them directly, which is the point of having this package at all.

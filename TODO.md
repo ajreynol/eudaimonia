@@ -1,5 +1,12 @@
 # Roadmap
 
+> Current baseline (2026-11-17): generated checkers now use Logos `cf187429`,
+> Ethos `947c5cdb` and Lean 4.34.0, split runtime from verification, and seed
+> CPC checker invariants by default. The historical measurements and requests
+> below predate that update. See the [current limitations](docs/limitations.md)
+> for remaining obligations.
+
+
 What [Logos](https://github.com/cvc5/logos) has that a generated checker will
 need. Each item names the Logos files it corresponds to, so that what is being
 generalized is always in view.

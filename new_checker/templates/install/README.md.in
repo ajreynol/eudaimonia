@@ -14,6 +14,10 @@ install/deps/                   the Ethos tree and the compiler, ignored by git
 
 ## Usage
 
+For a new project, `scripts/setup.sh` performs compiler installation, signature
+installation and the runtime build. Add `--proofs` to prepare `verification/`
+and build the soundness scaffold as well. The individual steps remain available:
+
 ```bash
 install/get-eo-compiler.sh          # once
 install/install-@CALCLOWER@.sh      # compile install/defs/@CALCULUS@.eo
@@ -61,19 +65,25 @@ Generated, and overwritten by every install:
 
 - `@CALCULUS@/@CHECKER@.lean` — the core checker
 - `@CALCULUS@/@CHECKER@Term.lean` — the term datatype
+- `@CALCULUS@/@CHECKER@TermOrder.lean` — term ordering
 - `@CALCULUS@/Parser.lean` — the operator table for this signature
 - `@CALCULUS@/SmtEval.lean`
+- `@CALCULUS@/SmtReal.lean`
+- `@CALCULUS@/SmtSyntax.lean`
+- `@CALCULUS@/SmtTyping.lean`
+- `@CALCULUS@/SmtTranslate.lean`
 - `@CALCULUS@/SmtModelDefs.lean`
 - `@CALCULUS@/SmtValueOrder.lean`
 - `@CALCULUS@/SmtModel.lean`
 - `@CALCULUS@/Spec.lean`
 - `@CALCULUS@/Proofs/RuleLemmas.lean` — the dispatcher over the rules
 
-The compiler names the first two after Logos, whatever this checker is called;
+The compiler names the checker, terms and term order after Logos, whatever this checker is called;
 the installer renames them and rewrites the imports.
 
 Hand-written, and left alone: `@CALCULUS@/Api*.lean`,
-`@CALCULUS@/Diagnostics.lean`, `@CALCULUS@/ModelWf.lean`, and everything under
+`@CALCULUS@/Diagnostics.lean`, `@CALCULUS@/ModelWf.lean`,
+`@CALCULUS@/TranslationChecks.lean`, and everything under
 `@CALCULUS@/Proofs/` other than `RuleLemmas.lean` and `Rules/`.
 
 **Rule files are preserved.** The compiler emits each rule as its statement
@@ -104,13 +114,13 @@ The Ethos commit is not an option of `install-@CALCLOWER@.sh`. It is set in
 `get-eo-compiler.sh` as `ETHOS_VERSION`, with `DEV_MODE=0`, so what the compiler
 emits changes only when someone moves it deliberately.
 
-**Two things are pinned, and they move together.** `defs/smt.eos` is a snapshot
-of that commit's `tools/eoc/semantics/smt.eos`, handed back to the compiler with
+**Compiler and semantics must stay compatible.** `defs/smt.eos` is a checked-in
+snapshot, initialized from Logos and handed back to the compiler with
 `--smt-semantics`. The Eunoia semantics format is still changing, so a snapshot
-taken at one commit will not generally parse against another. Advancing one
-without the other does not work.
+taken at one commit will not generally parse against another. After changing the compiler, review both semantics files and build the
+verification modules before accepting the update.
 
-To take an update, copy both from the compiler tree after building it:
+For an experimental compiler update, refresh its SMT semantics after building it:
 
 ```bash
 ./get-eo-compiler.sh --tip                              # note the commit it resolves

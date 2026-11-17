@@ -1,134 +1,50 @@
 # Limitations
 
-What a generated checker does not yet do, and why. Measured rather than
-guessed: `scripts/run-ci.sh` generates a checker for each option configuration
-and runs that project's own CI, so what is here is what that suite cannot make
-pass.
+A generated checker runs and compiles, including its soundness scaffold. Its
+soundness still depends on proofs the calculus author must provide.
 
-Smaller known rough edges live in [TODO.md](../TODO.md#7b-rough-edges).
+## Open proof obligations
 
-## Nothing is proven yet
+CPC invariant seeding is enabled by default. The state machine, invariants,
+rule bridges and checker soundness proof start from Logos, but each generated
+rule begins with `sorry`. `Proofs/Semantics.lean` also leaves the translation
+and Boolean evaluation bridges open; `Proofs/StabilitySupport.lean` leaves
+closed-formula stability open. Other requested front-end theorems can carry
+additional obligations. Hygiene checks report all remaining work.
 
-A generated checker ships **compiling**, not proven. Every module builds; the
-outstanding work is `sorry`, and `scripts/rule-status.sh` and
-`scripts/run-ci.sh hygiene` report it. A verdict of `correct` means *the checks
-passed*, not *this has been proven*.
+`--no-cpc-invariants` retains custom-contract stubs: invariant placeholders must
+be replaced and rule obligations defined before soundness can be developed.
 
-Two files are **stubs** — they compile, have no `sorry` of their own, and are
-nonetheless placeholders:
+## A fixed proof format and semantic target
 
-| file | what it stubs |
-| ---- | ------------- |
-| `Proofs/RuleSupport/Support.lean` | the **seven** names every rule statement is written against, and one internal helper the unprovable obligation is built from |
-| `Proofs/CheckerCore.lean` | the **sixteen** the generated dispatcher is written against, and two more the file needs for itself |
+The front end reads Ethos s-expressions for a Eunoia calculus. The parser is
+unverified, and the theorem concerns the assumptions as parsed, without checking
+an original SMT problem. The default contracts use SMT-LIB model semantics and
+require `and` to translate to conjunction. A different target may require
+changes to the seeded proofs as well as to the semantics files.
 
-Both counts are measured rather than asserted: they are the names each stub
-defines that the compiler's own output then refers to.
+Generic translation checks require every argument to translate. CPC uses more
+specific argument masks for some rules; a new calculus must strengthen its
+`TranslationChecks.lean` when a rule proof requires it. Seeding invariants does
+not infer those per-rule requirements or copy CPC's completed rule proofs.
 
-Both follow the same discipline. The **hypotheses** a proof is *given* are
-defined for real, so no statement is vacuously true. The **obligations** it must
-*establish* are empty propositions, so nothing closes them by accident: a rule
-can only be discharged with `sorry`, and the dispatcher cannot come out looking
-proven while resting on nothing. Defining the obligations as `True` instead
-would let a checker report 591 rules proven having proven nothing.
+## Dependencies and compiler updates
 
-`CheckerCore.lean` goes one step further and is worth understanding before
-starting on it: its invariants are `True`, which keeps the dispatcher's
-hypotheses satisfiable but means several of its bridge lemmas are not merely
-unproven but **false as stated**. `premiseTermList_has_bool_type` says every
-premise is well-typed, and nothing currently guarantees that. Read them as the
-specification of what the invariants will have to deliver once they have
-content. Giving them content is the first thing to do in that file.
+The runtime builds without Mathlib. Verification needs the Mathlib revision
+pinned in `verification/lakefile.toml`; use `scripts/setup.sh --proofs` to fetch
+its sources and required caches. Changing the Lean toolchain also requires a
+compatible Mathlib revision.
 
-## The rule dispatcher is excluded from `modules`
+The compiler and semantics are pinned, and updating either can invalidate proof
+statements. The current reference is Logos `cf187429` with Ethos `947c5cdb`
+and Lean 4.34.0. The installer checks the complete generated module set before
+copying files. It also removes redundant dispatcher wildcards when every enum
+constructor has an explicit branch, so all dispatcher modules are compiled in CI.
 
-`Proofs/RuleLemmas.lean` is the one module the generated `modules` CI group does
-not build, and the reason is now a single upstream codegen bug rather than
-anything missing in the template.
+`--no-parser` now survives installation. Such a project has a parser stub that
+returns a clear error, so text-proof regression tests do not apply until the
+parser is installed with `--parser`.
 
-The compiler emits a catch-all branch in its `cases` over the rule enum:
-
-```lean
-  cases r with
-  | contra => ...
-  -- Every rule unsupported by plain `step` reduces definitionally to `Stuck`.
-  | _ =>
-      exact False.elim (hProg rfl)
-```
-
-It emits that branch unconditionally. When every rule of the calculus is a plain
-`step` rule, the enum is already exhausted and Lean rejects the wildcard —
-`Wildcard alternative is not needed`. It is an error rather than a lint, so
-there is no option that suppresses it.
-
-So the dispatcher compiles for a calculus with at least one rule the plain
-`step` path does not handle, and fails for one whose rules are all plain `step`
-rules. Since a starter calculus is usually the latter, the exclusion stays until
-the branch is emitted conditionally.
-
-**This is not the checker layer being missing.** `Proofs/CheckerCore.lean`
-supplies all sixteen names the dispatcher needs, and where the wildcard is
-legitimate the whole chain builds — dispatcher, `Proofs/Checker.lean`, and
-`ApiCorrect`. The framework CI verifies exactly that on the `Scoped`
-configuration every run, so the layer cannot silently rot.
-
-Emitting the branch conditionally is a small, local change, filed with the rest
-in [eoc-requests.md](eoc-requests.md).
-
-## Seeding the checker layer is still worth doing
-
-`CheckerCore.lean` is a stub, and the interface it fills is fixed by the
-compiler rather than by your calculus — sixteen names, and a calculus without
-`step_pop` rules needs a subset of the same set. The compiler generates a file
-that *uses* that vocabulary while generating nothing that *defines* it.
-
-In Logos the corresponding file is 1,120 lines, and `Proofs/Checker.lean` — the
-soundness proof it feeds, 901 lines — is the same in the 591-rule package and
-the 5-rule one apart from the two import lines that name the package. Re-read at
-`c8165b2a`, 2026-09-20. Neither is calculus-specific. Seeding them is
-[item 5](eoc-requests.md) of the wish list and the top priority there: it is the
-one item that removes work rather than overhead.
-
-## `--no-parser` records a choice a generated checker cannot yet take
-
-The profile entry is real and the install flag is real; what is missing is a
-checker that can do without a parser. `Api.lean`'s `check_proof` calls
-`parseProof` unconditionally, and only the parser configuration the compiler
-generates defines it — so honouring `parser=no` on an install gives
-`Unknown identifier 'parseProof'`. `Main.lean` and the parse-hypothesis theorems
-in `ApiChecks.lean` and `ApiCorrect.lean` sit on the same path.
-
-**So a plain `install/install-<calc>.sh` installs a parser whatever the profile
-records**, which is what makes such a checker build, and it prints a note saying
-it has done so rather than leaving it to be discovered. **CI's `Renamed`
-configuration is therefore a test of the generator's option and not of a checker
-without a parser** — worth knowing before that row is read as coverage.
-
-What would close it is a decision rather than a patch: a checker driven
-programmatically owes no `check_proof`, so the option should render an API
-without one — a second shape for four files that currently ship proven, and a
-smaller theorem for a checker that takes it. That is
-[TODO.md](../TODO.md#7b-rough-edges)'s to carry and a person's to settle.
-
-## The compiler is pinned to one commit, and taking a newer one is a judgement
-
-`ETHOS_VERSION` is `8dc85c4`, which is the `ethos-0.2.4` tag on cvc5/ethos.
-**The pin follows `main`**, because that is where a released commit carrying
-`--calc-name` and `--smt-semantics` is — the two options that make the calculus
-name and the SMT-LIB semantics the user's to choose rather than the compiler's.
-
-**`main` has since moved and the pin has not**, read on 2026-09-20: two commits
-ahead at `04a9b4d4`, and the whole of what changed in
-`tools/eoc/semantics/smt.eos` is one comment line repointing a reference to a
-document that moved. That is a fact about the delta rather than a
-recommendation — `driver.py` and `sem_compile.py` moved too, so what the
-compiler generates may have moved with them, and the paragraph below is why
-nothing here advances the pin on its own.
-
-The commit is not the whole pin. `install/defs/smt.eos` is a snapshot of that
-commit's semantics, and the format is still changing, so the two move together —
-`scripts/bump-eoc.sh` advances both, and `.github/workflows/smt-drift.yml` runs
-weekly and says when the compiler has moved ahead.
-
-Keeping the pin current is deliberately manual. Taking an update can invalidate
-what is shipped proven, and that wants judgement rather than a bot.
+The generator suite compiles the small examples and installs CPC and CPCMini.
+It does not compile all CPC rule proofs or validate arbitrary replacement
+SMT semantics.

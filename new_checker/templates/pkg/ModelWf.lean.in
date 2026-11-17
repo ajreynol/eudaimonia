@@ -7,7 +7,7 @@ module
 --
 -- What a well-formed model gives you, in the form rule proofs apply.
 --
--- `model_wf` is generated in `SmtModel.lean`, currently as a three-way
+-- `model_wf` is generated in `SmtModel.lean`, currently as a four-way
 -- conjunction, and these are its projections. They are proven here because
 -- against *that* definition they are immediate.
 --
@@ -44,10 +44,13 @@ theorem model_wf_typeof (h : model_wf M)
 theorem model_wf_canonical (h : model_wf M)
     (isVar : SmtEval.native_Bool) (s : SmtEval.native_String) (T : SmtType) :
     __smtx_type_wf T = true ->
-    __smtx_value_canonical (M.values { isVar := isVar, name := s, ty := T }) = true :=
+    __smtx_value_canonical M.usortDom (M.values { isVar := isVar, name := s, ty := T }) = true :=
   h.2.1 isVar s T
 
 /-- A well-formed model has well-formed functions. -/
-theorem model_wf_fun (h : model_wf M) : model_fun_wf M := h.2.2
+theorem model_wf_fun (h : model_wf M) : model_fun_wf M := h.2.2.1
+
+/-- A well-formed model assigns valid domains to uninterpreted sorts. -/
+theorem model_wf_usort_dom (h : model_wf M) : usort_dom_wf M.usortDom := h.2.2.2
 
 end Smtm

@@ -1,124 +1,179 @@
 module
 
--- **PROVEN.** Compiles, with no `sorry` of its own. You will not need to edit
--- it; a signature install leaves it alone.
---
--- Everything the `@EXE@` executable does with a proof file, from its text to a
--- verdict:
---
---     check_proof : String -> Except String Verdict
---
--- `Main.lean` only reads the file, prints the verdict and picks an exit status,
--- and `ApiCorrect.lean` states the correctness of the executable about this one
--- function. Keeping it to one function is what lets that theorem be about the
--- text of a file rather than about some internal term.
---
--- Two stages. `@CALCULUS@/Parser.lean` -- generated from the signature, reading
--- the Eunoia proof format through the `Eunoia` library -- turns the text into
--- assumptions and commands. This stage is unverified, so the theorem is about
--- the assumptions *as parsed*, whatever they are. `verdict` then runs one check
--- per component of `correct___eo_is_refutation` (`Proofs/Checker.lean`):
---
---   | component of the theorem       | computed here by                |
---   | ------------------------------ | ------------------------------- |
---   | the list `F`                   | `assumption_arglist assums`     |
---   | `eo_is_refutation F pf`        | `check_refutation assums cmds`  |
---   | `TranslatableAssumptionList F` | `check_translatableAssumptions` |
---   | `CmdListTranslationOk pf`      | `check_cmdListTranslationOk`    |
---
--- Nothing on this path names an operator of the calculus. The checker takes its
--- assumptions as a `CArgList`, so the input format is the same whatever the
--- signature declares; `assumption_term` is the formula that list stands for,
--- and is where `and` finally appears.
---
--- The two side conditions are not re-implemented here: they are the predicates
--- of `Proofs/Assumptions.lean`, decided by the instances that file derives, so
--- the executable checks the same conditions the rule proofs assume with no
--- second copy to keep in step.
---
--- In Logos: `Cpc/Api.lean`.
 public import @CALCULUS@.@CHECKER@
 import all @CALCULUS@.@CHECKER@
-public import @CALCULUS@.Spec
-import all @CALCULUS@.Spec
 public import @CALCULUS@.Parser
 import all @CALCULUS@.Parser
-public import @CALCULUS@.Proofs.Assumptions
-import all @CALCULUS@.Proofs.Assumptions
+public import @CALCULUS@.TranslationChecks
+import all @CALCULUS@.TranslationChecks
 
 @[expose] public section
 
+/-!
+# What the `logos` executable computes
+
+This module is everything the `logos` executable does with a proof file, from
+the file's text to its verdict:
+
+```
+check_proof : String -> Except String Verdict
+```
+
+`Main.lean` only reads the file, prints the verdict and picks an exit status;
+`Cpc/ApiCorrect.lean` states the correctness of the executable about this
+function.
+
+The pipeline has two stages.  `Cpc/Parser.lean` turns the text into a `List Term`
+of assumptions and a `CCmdList` of commands -- this stage is unverified, so the
+correctness theorem is about the assumptions *as parsed*, whatever they are.
+`verdict` then runs the three checks below on that output, one for each
+component of `correct___eo_is_refutation` (`Cpc/Proofs/Checker.lean`):
+
+```
+theorem correct___eo_is_refutation (F : CArgList) (pf : CCmdList) :
+  TranslatableAssumptionList F ->
+  CmdListTranslationOk pf ->
+  (eo_is_refutation F pf) ->
+  eo_satisfiability (argListAssumes F) false
+```
+
+| component of the theorem        | computed here by                           |
+| ------------------------------- | ------------------------------------------ |
+| the list `F`                    | `assumption_arglist assums`          |
+| `eo_is_refutation F pf`         | `check_refutation assums cmds`       |
+| `TranslatableAssumptionList F`  | `check_translatableAssumptions`   |
+| `CmdListTranslationOk pf`       | `check_cmdListTranslationOk`         |
+
+`assumption_term assums` is `argListAssumes` of that list: the formula the
+correctness of the executable is ultimately about.
+
+Nothing here is trusted: `Cpc/ApiChecks.lean` proves that each check gives the
+component it stands for, and `Cpc/ApiCorrect.lean` assembles those into
+`correct___check_proof`.
+
+The two translation side conditions are not re-implemented here.  They are the
+predicates of `Cpc/TranslationChecks.lean`, decided by the `Decidable`
+instances that file derives from them, so that the executable checks the same
+per-rule masks the rule proofs assume, with no second copy to keep in sync.
+
+`Cpc/Native.lean` is the same pipeline for the Lean-native front end
+(`MainNative.lean`, and the `#eval` scripts cvc5 emits for it), whose input
+names its assumptions and commands directly instead of parsing them.  It runs
+the three checks below on what a script names, reusing the definitions here.
+-/
+
+open SmtEval
+open Smtm
+
 namespace Eo
 
-/-! ## The assumptions the parser produced, as the checker\'s input list -/
+/-! ## The assumptions the parser produced, as the checker's input list -/
 
-/-- One link of the assumption list: `A` in front of what is already read. -/
+/-- One link of the assumption list: `A` in front of the assumptions already read. -/
 def assumption_list_step (rest : CArgList) (A : Term) : CArgList :=
   CArgList.cons A rest
 
 /--
-The parser\'s assumptions as the checker takes them: the `F` of
+The parser's assumptions as the checker takes them: the `F` of
 `correct___eo_is_refutation`.
 
-The order is not the obvious one. `__eo_invoke_assume_list` consumes the list by
-pushing its head *last*, so the head ends up on top of the proof stack, while the
-parser numbers premises against a stack whose first assumption is at the bottom.
-The list matching that numbering therefore holds the assumptions in reverse file
-order: for `A1 ... An` this builds
+The order is not the obvious one.  `__eo_invoke_assume_list` consumes the list by
+pushing its head *last*, so the head ends up on top of the proof stack.  The
+parser numbers premises against a stack whose *first* assumption is at the bottom
+(`registerStep` and `parsePremise` in `Logos/Parser.lean`), so the list that
+matches the parser's numbering holds the assumptions in reverse file order: for
+assumptions `A1 ... An` this builds
 
     [An, A(n-1), ..., A1]
 
-Building it the other way round could not silently accept a bad proof -- premise
-indices would resolve to the wrong entries and the checker would reject -- but
+which `__eo_invoke_assume_list` pushes as `A1` first and `An` on top.  Building
+the list the other way round cannot silently accept a bad proof -- premise
+indices then resolve to the wrong stack entries and the checker rejects -- but
 it would make the theorem talk about a different `F`.
+
+Nothing at run time builds this list either: `check_refutation` folds the
+guarded push over the parser's list instead, and `invoke_assume_list_eq_fold`
+(`Cpc/ApiChecks.lean`) proves the two agree.
 -/
 def assumption_arglist (assums : List Term) : CArgList :=
   assums.foldl assumption_list_step CArgList.nil
 
 /--
-The conjunction those assumptions stand for, and so what the executable\'s
-correctness is ultimately about: for `A1 ... An`,
+The conjunction of the parser's assumptions: the term the correctness of the
+executable is ultimately about.
+
+`correct___eo_is_refutation` concludes `eo_satisfiability (argListAssumes F) false`
+for the list `F` it was run on, and this is that term for the list the parser
+produced -- for assumptions `A1 ... An`,
 
     (and An (and A(n-1) ... (and A1 true) ... ))
-
-Nothing at run time builds it. `correct___eo_is_refutation` runs on the list and
-concludes about this, through `argListAssumes` (`Proofs/Assumptions.lean`).
 -/
 def assumption_term (assums : List Term) : Term :=
   argListAssumes (assumption_arglist assums)
 
-/-- The state a run starts in: nothing assumed, nothing proven. -/
+/--
+The checker state a run starts in: nothing assumed, nothing proven.
+
+An alias for `CState.nil`, so that the statements below and the theorems
+`Cpc/ApiChecks.lean` proves about them do not have to name a constructor of the
+checker's internal state.  `Eo.init_state` (`Cpc/Native.lean`) is the
+front-end state a Lean-native script starts from, whose checker state this is.
+-/
 def checker_init_state : CState := CState.nil
 
 /--
-Push one input assumption under the guard `__eo_invoke_assume_list` applies to
-each element of the list: Boolean-typed and closed, or the state goes `Stuck`.
+Push one input assumption, applying the well-formedness guard that
+`__eo_invoke_assume_list` applies to each element of the input list: the
+assumption must be Boolean-typed and closed, or the state goes `Stuck`.
 
-The guard is not cosmetic. Boolean type is what the checker\'s type invariant
-requires of an `assume` entry, and closedness is what makes the assumption list
-stable, so dropping it puts a run outside the reach of the soundness proof.
+The guard is not cosmetic:
+`__eo_typeof A = Term.Bool` for `assume` entries is what `checkerTypeInvariant`
+requires (`Cpc/Proofs/CheckerCore.lean`), and closedness is what yields
+`StableAssumptionList`, so dropping it puts the run outside the reach of the
+soundness proof.
 -/
 def invoke_input_assume (s : CState) (A : Term) : CState :=
   __eo_push_input_assume_check (__eo_and (__eo_is_bool_type A) (__eo_is_closed A)) A s
 
-/-! ## The three checks -/
+/-! ## The three checks
+
+The first is the checker run itself.  The other two are the side conditions
+`correct___eo_is_refutation` assumes: the rule proofs only interpret an EO term
+through `__eo_to_smt`, so terms with no SMT-LIB counterpart are excluded.  Both
+are `decide` applied to the predicate of `Cpc/TranslationChecks.lean` that the
+theorem uses, which is what keeps them from drifting away from it.
+-/
 
 /--
-The checker run: from the parsed assumptions, `cmds` reaches a closed state that
-has proven `false`. This is `eo_is_refutation (assumption_arglist assums) cmds`.
+Logos runs `cmds` from the parser's assumptions and ends in a closed state that
+has proven `false`.  `check_refutation_eq_checker` (`Cpc/ApiChecks.lean`)
+proves
 
-A fold rather than a recursion over the list, so the stack stays constant.
-`ApiChecks.lean` is where the two are proven to agree.
+    check_refutation assums cmds
+      = __eo_checker_is_refutation (assumption_arglist assums) cmds
+
+so this returning `true` is exactly `eo_is_refutation (assumption_arglist assums) cmds`.
+The fold needs no stack, while `__eo_invoke_assume_list` recurses once per
+assumption.
 -/
 def check_refutation (assums : List Term) (cmds : CCmdList) : Bool :=
   __eo_state_is_refutation
     (__eo_invoke_cmd_list (assums.foldl invoke_input_assume checker_init_state) cmds)
 
-/-- Every assumption has an SMT-LIB translation: the first side condition. -/
+/--
+Every assumption has an SMT-LIB translation.  `translatableAssumptionList_of_check`
+(`Cpc/ApiChecks.lean`) turns this into `TranslatableAssumptionList
+(assumption_arglist assums)`, the first hypothesis of
+`correct___eo_is_refutation`.
+-/
 def check_translatableAssumptions (assums : List Term) : Bool :=
   assums.all fun A => decide (eoHasSmtTranslation A)
 
-/-- `CmdListTranslationOk cmds`: the second side condition. -/
+/--
+`CmdListTranslationOk cmds`, the second hypothesis of
+`correct___eo_is_refutation`, decided by the instance in
+`Cpc/TranslationChecks.lean`.
+-/
 def check_cmdListTranslationOk (cmds : CCmdList) : Bool :=
   decide (CmdListTranslationOk cmds)
 
@@ -126,19 +181,20 @@ def check_cmdListTranslationOk (cmds : CCmdList) : Bool :=
 
 /-- What the executable reports about a proof file. -/
 inductive Verdict where
-  /-- The proof\'s assumptions are unsatisfiable, by `correct___check_proof`. -/
+  /-- The proof's assumptions are unsatisfiable, by `correct___check_proof`. -/
   | correct
-  /-- The proof is not accepted as a refutation. -/
+  /-- Logos does not accept the proof as a refutation. -/
   | incorrect
   /--
-  Accepted as a derivation, but a side condition fails: the proof mentions
-  something the SMT-LIB semantics does not model, so the theorem says nothing
-  about it. Reporting this separately is what keeps `correct` from overstating.
+  Logos accepts the proof, but a side condition of `correct___eo_is_refutation`
+  fails on it: the proof is a valid CPC derivation that mentions something the
+  specification of SMT-LIB semantics does not model, so the theorem says nothing
+  about it.
   -/
   | incomplete
 deriving DecidableEq, Repr, Inhabited
 
-/-- `correct` exactly when all three checks pass. -/
+/-- The verdict for a parsed proof: `correct` exactly when all three checks pass. -/
 def verdict (assums : List Term) (cmds : CCmdList) : Verdict :=
   if !check_refutation assums cmds then Verdict.incorrect
   else if !check_translatableAssumptions assums then Verdict.incomplete
@@ -150,5 +206,13 @@ def check_proof (input : String) : Except String Verdict :=
   match parseProof input with
   | Except.ok (assums, cmds) => Except.ok (verdict assums cmds)
   | Except.error e => Except.error e
+
+/-! ## Diagnostics
+
+Used only to report *why* a proof fell outside the fragment the specification
+covers, once `verdict` has already returned `incomplete`.  They have no
+role in the correctness statement.
+-/
+
 
 end Eo

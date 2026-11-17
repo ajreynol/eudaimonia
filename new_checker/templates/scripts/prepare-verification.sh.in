@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${repo_root}/verification"
+# Mathlib's update hook otherwise downloads its entire cache before we can
+# request the smaller closure used by the generated semantic modules.
+MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+lake exe cache get Mathlib.Algebra.Order.Archimedean.Real.Basic \
+  Mathlib.Data.Rat.Floor Mathlib.Data.Set.Finite.Basic

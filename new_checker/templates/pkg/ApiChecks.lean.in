@@ -1,186 +1,146 @@
 module
 
--- **PROVEN.** Compiles, with no `sorry` of its own. You will not need to edit
--- it; a signature install leaves it alone.
---
--- That each check `Api.lean` runs really is the component of
--- `correct___eo_is_refutation` it stands for.
---
--- This is the layer that lets the executable be written for speed without the
--- theorem quietly becoming about something else. `check_refutation` folds over
--- the parser\'s list in constant stack, where the theorem is stated about a
--- recursion over the corresponding `CArgList`; `invoke_assume_list_eq_fold`
--- below is what makes those the same run.
---
--- These are proven. They are about the plumbing -- folds, guards and `decide`
--- -- rather than about the calculus, so they hold whatever the signature is,
--- and nothing here needs revisiting when the rules are written.
---
--- The two side-condition lemmas are trivial only because
--- `Proofs/Assumptions.lean` currently defines those conditions as `True`.
--- Replacing the stubs there is what gives them content; the statements below
--- do not change.
---
--- In Logos: `Cpc/ApiChecks.lean`.
 public import @CALCULUS@.Api
 import all @CALCULUS@.Api
 public import @CALCULUS@.Proofs.Assumptions
 import all @CALCULUS@.Proofs.Assumptions
 
-public section
+@[expose] public section
+
+/-!
+# The checks in `Cpc/Api.lean` are the components of `correct___eo_is_refutation`
+
+`Cpc/Api.lean` computes four things from the parser's output; this module proves
+that each one means what its name claims, against the definitions the soundness
+proof actually uses.
+
+| computed in `Cpc/Api.lean`                 | proved here to give              |
+| ------------------------------------------ | -------------------------------- |
+| `check_refutation assums cmds`        | `eo_is_refutation F cmds`        |
+| `check_translatableAssumptions`    | `TranslatableAssumptionList F`   |
+| `check_cmdListTranslationOk`          | `CmdListTranslationOk cmds`      |
+
+throughout with `F = assumption_arglist assums`.  `Cpc/ApiCorrect.lean`
+feeds these into `correct___eo_is_refutation`.
+
+Only the direction soundness needs is proved -- a check that returned `true` too
+rarely would only reject proofs the theorem would not have covered anyway.
+
+This module deliberately does not import the checker correctness proof, so that
+it stays cheap enough to build in CI.
+-/
+
+open SmtEval
+open Smtm
 
 namespace Eo
 
-/--
-Consuming a list built by `assumption_list_step` is folding the guarded push
-over the list it was built from.
+/-! ## The refutation check computes `eo_is_refutation`
 
-Induction on the list, generalised over the state and the seed, which is what
-makes the step go through: one `assumption_list_step` on the tail is one
-`invoke_input_assume` on the state.
+`__eo_invoke_assume_list` walks a `CArgList` and pushes each entry with the
+guard `(and (is_bool_type A) (is_closed A))`.  `check_refutation` folds
+`invoke_input_assume` over the parser's list instead, which applies the
+same guard in the same order with no stack growth.  These lemmas prove the two
+agree, so that the executable's check is literally the theorem's hypothesis.
 -/
+
+/-- Generalized over the accumulator, so the induction goes through. -/
 private theorem invoke_assume_list_foldl (assums : List Term) :
-    ∀ (s : CState) (F : CArgList),
-      __eo_invoke_assume_list s (assums.foldl assumption_list_step F)
-        = assums.foldl invoke_input_assume (__eo_invoke_assume_list s F) := by
+    ∀ (rest : CArgList) (S : CState),
+      __eo_invoke_assume_list S (assums.foldl assumption_list_step rest)
+        = assums.foldl invoke_input_assume (__eo_invoke_assume_list S rest) := by
   induction assums with
-  | nil => intro s F; rfl
-  | cons A rest ih =>
-    intro s F
-    show __eo_invoke_assume_list s (rest.foldl assumption_list_step (assumption_list_step F A))
-      = rest.foldl invoke_input_assume (invoke_input_assume (__eo_invoke_assume_list s F) A)
-    rw [ih]
-    rfl
+  | nil => intro rest S; rfl
+  | cons A assums ih =>
+    intro rest S
+    rw [List.foldl_cons, ih, List.foldl_cons]
+    congr 1
 
 /--
-Folding the guarded push over the parser\'s list builds the same state as
-`__eo_invoke_assume_list` on the corresponding `CArgList`.
-
-This is what licenses the fold in `check_refutation`: the executable walks a
-`List Term` in constant stack, the theorem talks about a recursion over a
-`CArgList`, and this says the two are the same run.
+Folding the guarded push over the parser's assumptions builds exactly the state
+`__eo_invoke_assume_list` builds from the corresponding `CArgList`.
 -/
 theorem invoke_assume_list_eq_fold (assums : List Term) :
-    assums.foldl invoke_input_assume checker_init_state
-      = __eo_invoke_assume_list CState.nil (assumption_arglist assums) := by
-  show assums.foldl invoke_input_assume CState.nil
-    = __eo_invoke_assume_list CState.nil (assums.foldl assumption_list_step CArgList.nil)
-  rw [invoke_assume_list_foldl]
-  rfl
+    __eo_invoke_assume_list checker_init_state (assumption_arglist assums)
+      = assums.foldl invoke_input_assume checker_init_state := by
+  simpa [assumption_arglist, checker_init_state, __eo_invoke_assume_list]
+    using invoke_assume_list_foldl assums CArgList.nil checker_init_state
 
-/-- What the executable computes is what the checker\'s own refutation test does. -/
+/-- The executable's refutation check is the generated `__eo_checker_is_refutation`. -/
 theorem check_refutation_eq_checker (assums : List Term) (cmds : CCmdList) :
     check_refutation assums cmds
       = __eo_checker_is_refutation (assumption_arglist assums) cmds := by
-  show __eo_state_is_refutation
-        (__eo_invoke_cmd_list (assums.foldl invoke_input_assume checker_init_state) cmds)
-    = __eo_state_is_refutation
-        (__eo_invoke_cmd_list (__eo_invoke_assume_list CState.nil (assumption_arglist assums)) cmds)
-  rw [invoke_assume_list_eq_fold]
+  unfold check_refutation __eo_checker_is_refutation
+  rw [← invoke_assume_list_eq_fold]
+  rfl
 
-/-- `check_refutation` returning `true` is `eo_is_refutation` of the same terms. -/
-theorem refutation_of_check (assums : List Term) (cmds : CCmdList) :
-    check_refutation assums cmds = true ->
-    eo_is_refutation (assumption_arglist assums) cmds := by
-  intro h
-  refine eo_is_refutation.intro _ _ ?_
-  rw [← check_refutation_eq_checker]
-  exact h
+/-- `check_refutation` returning `true` is `eo_is_refutation` on the same data. -/
+theorem eo_is_refutation_of_check (assums : List Term) (cmds : CCmdList)
+    (h : check_refutation assums cmds = true) :
+    eo_is_refutation (assumption_arglist assums) cmds :=
+  eo_is_refutation.intro _ _ (by rwa [check_refutation_eq_checker] at h)
 
-/--
-The second side condition, from its check.
+/-! ## The two translation side conditions
 
-`decide` on the predicate of `Proofs/Assumptions.lean`, so this is just
-`of_decide_eq_true`. It stays that way however that predicate is strengthened,
-which is the point of deciding it there rather than reimplementing it here.
+Both checks are `decide` of the predicate the theorem uses, so the only thing
+left to prove is that checking the parser's *list* of assumptions gives
+`TranslatableAssumptionList` of the `CArgList` built from it.
 -/
-theorem cmdListTranslationOk_of_check (cmds : CCmdList) :
-    check_cmdListTranslationOk cmds = true ->
-    CmdListTranslationOk cmds := by
-  intro h
-  exact of_decide_eq_true h
 
-/--
-Translatability is carried along the list as it is folded.
-
-Generalised over the seed, which is what makes the step go through: one
-`assumption_list_step` adds one entry, and `TranslatableAssumptionList` of that
-is exactly the conjunct for the new assumption together with the rest.
--/
-private theorem translatable_foldl (assums : List Term) :
-    ∀ F : CArgList, TranslatableAssumptionList F ->
-      (∀ A ∈ assums, eoHasSmtTranslation A) ->
-      TranslatableAssumptionList (assums.foldl assumption_list_step F) := by
+/-- Generalized over the accumulator, mirroring `invoke_assume_list_foldl`. -/
+private theorem translatableAssumptionList_foldl (assums : List Term) :
+    ∀ rest : CArgList,
+      check_translatableAssumptions assums = true ->
+      TranslatableAssumptionList rest ->
+      TranslatableAssumptionList (assums.foldl assumption_list_step rest) := by
   induction assums with
-  | nil => intro F hF _; exact hF
-  | cons A rest ih =>
-    intro F hF hall
-    refine ih (assumption_list_step F A) ?_ ?_
-    · exact ⟨hall A (List.mem_cons_self ..), hF⟩
-    · intro B hB; exact hall B (List.mem_cons_of_mem A hB)
+  | nil => intro rest _ hrest; exact hrest
+  | cons A assums ih =>
+    intro rest h hrest
+    simp only [check_translatableAssumptions, List.all_cons, Bool.and_eq_true,
+      decide_eq_true_eq] at h
+    exact ih _ (by simpa [check_translatableAssumptions] using h.2)
+      (show eoHasSmtTranslation A ∧ TranslatableAssumptionList rest from ⟨h.1, hrest⟩)
 
 /--
-The first side condition, from its check.
-
-The executable checks each assumption in the parser's list; the theorem is
-stated about the `CArgList` those are folded into. This carries one to the other.
+`check_translatableAssumptions` gives the first hypothesis of
+`correct___eo_is_refutation` for the list the executable uses as `F`.
 -/
-theorem translatableAssumptionList_of_check (assums : List Term) :
-    check_translatableAssumptions assums = true ->
-    TranslatableAssumptionList (assumption_arglist assums) := by
-  intro h
-  refine translatable_foldl assums CArgList.nil trivial ?_
-  intro A hA
-  exact of_decide_eq_true (List.all_eq_true.mp h A hA)
+theorem translatableAssumptionList_of_check (assums : List Term)
+    (h : check_translatableAssumptions assums = true) :
+    TranslatableAssumptionList (assumption_arglist assums) :=
+  translatableAssumptionList_foldl assums CArgList.nil h trivial
 
-/-! ## Reading the checks back out of a `correct` verdict
-
-`verdict` reports `correct` only when all three passed, so a `correct` run
-yields each of them. These are what `ApiCorrect.lean` applies.
+/--
+`check_cmdListTranslationOk` gives the second hypothesis of
+`correct___eo_is_refutation`; it is `decide` of that hypothesis.
 -/
+theorem cmdListTranslationOk_of_check (cmds : CCmdList)
+    (h : check_cmdListTranslationOk cmds = true) : CmdListTranslationOk cmds :=
+  of_decide_eq_true h
 
-private theorem verdict_correct_of_check_proof {input : String}
-    {assums : List Term} {cmds : CCmdList}
-    (hParse : parseProof input = Except.ok (assums, cmds))
-    (hCorrect : check_proof input = Except.ok Verdict.correct) :
-    verdict assums cmds = Verdict.correct := by
-  unfold check_proof at hCorrect
-  rw [hParse] at hCorrect
-  exact Except.ok.inj hCorrect
+/-! ## The verdict -/
 
-theorem check_refutation_of_correct {input : String}
-    {assums : List Term} {cmds : CCmdList}
-    (hParse : parseProof input = Except.ok (assums, cmds))
-    (hCorrect : check_proof input = Except.ok Verdict.correct) :
-    check_refutation assums cmds = true := by
-  have h := verdict_correct_of_check_proof hParse hCorrect
+/-- `correct` means all three checks returned `true`. -/
+theorem checks_of_verdict_correct (assums : List Term) (cmds : CCmdList)
+    (h : verdict assums cmds = Verdict.correct) :
+    check_refutation assums cmds = true ∧
+      check_translatableAssumptions assums = true ∧
+        check_cmdListTranslationOk cmds = true := by
   unfold verdict at h
-  by_cases hr : check_refutation assums cmds = true
-  · exact hr
-  · simp [hr] at h
+  cases hRef : check_refutation assums cmds <;>
+    cases hAssums : check_translatableAssumptions assums <;>
+      cases hCmds : check_cmdListTranslationOk cmds <;>
+        simp_all
 
-theorem check_translatableAssumptions_of_correct {input : String}
-    {assums : List Term} {cmds : CCmdList}
-    (hParse : parseProof input = Except.ok (assums, cmds))
-    (hCorrect : check_proof input = Except.ok Verdict.correct) :
-    check_translatableAssumptions assums = true := by
-  have h := verdict_correct_of_check_proof hParse hCorrect
-  unfold verdict at h
-  by_cases ht : check_translatableAssumptions assums = true
-  · exact ht
-  · by_cases hr : check_refutation assums cmds = true <;> simp [hr, ht] at h
-
-theorem check_cmdListTranslationOk_of_correct {input : String}
-    {assums : List Term} {cmds : CCmdList}
-    (hParse : parseProof input = Except.ok (assums, cmds))
-    (hCorrect : check_proof input = Except.ok Verdict.correct) :
-    check_cmdListTranslationOk cmds = true := by
-  have h := verdict_correct_of_check_proof hParse hCorrect
-  unfold verdict at h
-  by_cases hc : check_cmdListTranslationOk cmds = true
-  · exact hc
-  · by_cases hr : check_refutation assums cmds = true <;>
-      by_cases ht : check_translatableAssumptions assums = true <;>
-      simp [hr, ht, hc] at h
+/--
+What the executable computes on a file it could parse: the verdict of the
+parser's output.  This is the step `Main.lean` performs by hand, so that it can
+report *why* an accepted proof is `incomplete`.
+-/
+theorem check_proof_of_parse (input : String) (assums : List Term) (cmds : CCmdList)
+    (h : parseProof input = Except.ok (assums, cmds)) :
+    check_proof input = Except.ok (verdict assums cmds) := by
+  simp [check_proof, h]
 
 end Eo

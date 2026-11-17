@@ -1,0 +1,6 @@
+module
+
+-- CPC-compatible rule contract. Add calculus-specific rule support here.
+-- Signature installation preserves this file.
+public import @CALCULUS@.Proofs.RuleSupport.Contract
+import all @CALCULUS@.Proofs.RuleSupport.Contract

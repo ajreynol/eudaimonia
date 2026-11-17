@@ -70,6 +70,71 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(rejected.returncode, 2)
         self.assertIn("unrecognized option", rejected.stderr)
 
+    def test_cpc_invariants_default_opt_out_and_mini(self):
+        for checker, options, seeded in (
+            ("Seeded", ["--mini", "--mini-rules", "contra"], True),
+            ("Custom", ["--no-cpc-invariants"], False),
+            ("Enabled", ["--no-cpc-invariants", "--cpc-invariants", "--theorems", "none"], True),
+        ):
+            with self.subTest(checker=checker):
+                result = self.invoke(self.tool / "new-checker.sh", "--checker", checker,
+                                     "--calculus", "Logic", "--dummy-rule", *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                project = self.tool / "checkers" / checker
+                self.assertNotIn("[[require]]", (project / "lakefile.toml").read_text())
+                self.assertIn('name = "mathlib"',
+                              (project / "verification/lakefile.toml").read_text())
+                core = (project / "Logic/Proofs/CheckerCore.lean").read_text()
+                support = (project / "Logic/Proofs/RuleSupport/Support.lean").read_text()
+                if seeded:
+                    self.assertIn("structure CmdStepFacts", core)
+                    self.assertNotIn("CheckerFactsUnspecified", core)
+                    self.assertIn("RuleSupport.Contract", support)
+                    self.assertTrue((project / "Logic/Proofs/Invariants/Stability.lean").is_file())
+                else:
+                    self.assertIn("CheckerFactsUnspecified", core)
+                    self.assertIn("RuleObligationUnspecified", support)
+                    self.assertFalse((project / "Logic/Proofs/RuleSupport/Contract.lean").exists())
+                if checker == "Seeded":
+                    mini = (project / "LogicMini/Proofs/CheckerCore.lean").read_text()
+                    self.assertIn("import LogicMini.Proofs.CheckerState", mini)
+                    self.assertNotIn("import Logic.", mini)
+
+    def test_setup_runs_from_any_directory_and_reuses_compiler(self):
+        result = self.invoke(self.tool / "new-checker.sh", "--checker", "Demo",
+                             "--calculus", "Logic", "--dummy-rule")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        project = self.tool / "checkers/Demo"
+        commands = {
+            "install/get-eo-compiler.sh": (
+                'mkdir -p install/deps\n'
+                'touch install/deps/driver.py install/deps/compiler\n'
+                'chmod +x install/deps/compiler\n'
+                'printf "%s\\n" "EOC_DRIVER=install/deps/driver.py" '
+                '"EOC_ETHOS_EOC=install/deps/compiler" > install/deps/eoc-env.sh\n'
+                'echo compiler >> calls'
+            ),
+            "install/install-logic.sh": 'echo "install $*" >> calls',
+            "scripts/build.sh": 'echo "build $*" >> calls',
+            "scripts/prepare-verification.sh": 'echo verification >> calls',
+        }
+        for name, body in commands.items():
+            (project / name).write_text('#!/usr/bin/env bash\nset -eu\n' + body + '\n')
+        commands_dir = self.work / "bin"
+        commands_dir.mkdir()
+        lake = commands_dir / "lake"
+        lake.write_text('#!/usr/bin/env bash\nexit 0\n')
+        lake.chmod(0o755)
+        env = {**os.environ, "PATH": str(commands_dir) + os.pathsep + os.environ["PATH"]}
+        for args in (("--jobs", "2"), ("--proofs", "--jobs=3"), ()):
+            result = subprocess.run([str(project / "scripts/setup.sh"), *args],
+                                    cwd=self.work, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((project / "calls").read_text().splitlines(),
+                         ["compiler", "install --jobs 2", "build ",
+                          "install --jobs 3", "build ", "verification", "build Logic.ApiCorrect",
+                          "install ", "build "])
+
     def test_maintenance_launchers_forward_arguments(self):
         for name, option in (("run-ci.sh", "--list"), ("bump-eoc.sh", "--help")):
             with self.subTest(command=name):
@@ -85,6 +150,12 @@ class LayoutTests(unittest.TestCase):
         fixtures = self.work / "downloads"
         fixtures.mkdir()
         smt = (self.tool / "examples/hello/smt.eos").read_bytes() + b"\n; fixture\n"
+        cpc_semantics = (self.tool / "examples/cpc/Cpc.eos").read_bytes()
+        original_smt = (self.tool / "examples/cpc/smt.eos").read_bytes()
+        pin_only = self.invoke(self.tool / "bump-eoc.sh", "--commit", "b" * 40)
+        self.assertEqual(pin_only.returncode, 0, pin_only.stdout + pin_only.stderr)
+        self.assertEqual(original_smt, (self.tool / "examples/cpc/smt.eos").read_bytes())
+        self.assertEqual(cpc_semantics, (self.tool / "examples/cpc/Cpc.eos").read_bytes())
         (fixtures / "smt.eos").write_bytes(smt)
         shutil.copyfile(self.tool / "examples/cpc/Cpc.eos", fixtures / "development-cpc.eos")
         commands = self.work / "bin"
@@ -100,7 +171,7 @@ class LayoutTests(unittest.TestCase):
         curl.chmod(0o755)
         commit = "a" * 40
         result = subprocess.run(
-            [str(self.tool / "bump-eoc.sh"), "--commit", commit],
+            [str(self.tool / "bump-eoc.sh"), "--commit", commit, "--refresh-smt"],
             cwd=self.work, text=True, capture_output=True,
             env={**os.environ, "PATH": str(commands) + os.pathsep + os.environ["PATH"],
                  "LAYOUT_DOWNLOADS": str(fixtures)},
@@ -108,10 +179,11 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for spec in ("hello", "scoped", "cpc"):
             self.assertEqual((self.tool / "examples" / spec / "smt.eos").read_bytes(), smt)
-        digest = hashlib.md5(smt).hexdigest()
+        digest = hashlib.md5((ROOT / "new_checker/examples/hello/smt.eos").read_bytes()).hexdigest()
         self.assertIn(digest, (self.tool / "new-checker.sh").read_text())
         self.assertIn(digest, (self.tool / "templates/install/install-sig.sh.in").read_text())
         self.assertIn(commit, (self.tool / "templates/install/get-eo-compiler.sh.in").read_text())
+        self.assertEqual(cpc_semantics, (self.tool / "examples/cpc/Cpc.eos").read_bytes())
         self.assertFalse((self.work / "templates").exists())
         self.assertFalse((self.work / "examples").exists())
 

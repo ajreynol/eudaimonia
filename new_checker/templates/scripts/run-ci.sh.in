@@ -14,8 +14,8 @@ Groups, and whether they run by default:
 
   build           yes  build the default targets
   modules         yes  every module this project ships must compile
-  regress         yes  run test/regress/ and check each verdict
-  ethos           yes  cross-check those proofs against the reference checker
+  regress         yes  run test/regress/ (when parsing is enabled)
+  ethos           yes  cross-check those proofs (when parsing is enabled)
   regeneration    yes  check @CALCULUS@/ has not drifted from its signature
   hygiene         no   reject sorry, admit and axiom under @CALCULUS@/
 
@@ -48,6 +48,10 @@ CI_GROUPS=("$@")
 # is red by construction tells nobody anything. Add it here once the rules are
 # discharged -- see docs/development.md.
 [ "${#CI_GROUPS[@]}" -gt 0 ] || CI_GROUPS=(build modules regress ethos regeneration)
+if [ "$#" = 0 ] && [ -f install/defs/profile.conf ]; then
+  . install/defs/profile.conf
+  [ "${PROFILE_PARSER:-yes}" != no ] || CI_GROUPS=(build modules regeneration)
+fi
 
 # Everything this project ships has to compile, `sorry` and all: a `sorry` is a
 # warning here, not a build failure, so a red build means something is broken
@@ -56,24 +60,16 @@ CI_GROUPS=("$@")
 # The rule files and everything they rest on are included, each carrying the
 # `sorry` that is its outstanding proof.
 #
-# @CALCULUS@/Proofs/RuleLemmas.lean is the one exclusion, and it is excluded for
-# a single upstream reason rather than anything missing here: the compiler emits
-# a catch-all `| _ =>` branch in its `cases` over the rule enum whether or not
-# one is needed, and Lean rejects a redundant alternative. A calculus with at
-# least one rule the plain `step` dispatcher does not handle compiles fine; a
-# calculus whose rules are all plain `step` rules does not.
-#
-# @CALCULUS@/Proofs/CheckerCore.lean supplies everything else the dispatcher
-# needs. Once that branch is emitted conditionally, drop the exclusion here.
+# Both the seeded checker layer and the generated rule dispatcher are covered.
 build_all_modules() {
   local mods
   # install/ is excluded because install/deps holds the compiler's own tree and
   # its raw Lean output under eoc-out/ -- neither is a module of this package.
   mods=$(find . -name '*.lean' -not -path './.lake/*' -not -path './install/*' \
-           -not -name 'Main.lean' -not -name 'RuleLemmas.lean' \
+           -not -path './verification/*' -not -name 'Main.lean' \
          | sed 's|^\./||; s|\.lean$||; s|/|.|g' | sort)
   # shellcheck disable=SC2086
-  lake build ${mods}
+  scripts/build.sh ${mods}
 }
 
 failed=()

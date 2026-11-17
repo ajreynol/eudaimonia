@@ -1,0 +1,7 @@
+module
+
+-- **GENERATED.** Replaced when the signature is installed.
+public import @CALCULUS@.SmtTyping
+import all @CALCULUS@.SmtTyping
+public import @CALCULUS@.@CHECKER@Term
+import all @CALCULUS@.@CHECKER@Term

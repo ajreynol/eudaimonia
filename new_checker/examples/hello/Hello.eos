@@ -12,6 +12,9 @@
 
 (define-symbol and (x y))
 
+; Deliberately outside the modeled fragment.
+(define-symbol opaque () :term opaque none)
+
 ; Required whatever the calculus declares.
 ;
 ; The pipeline asks the semantics which datatype names are reserved, even for a

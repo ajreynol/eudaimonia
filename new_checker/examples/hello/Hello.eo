@@ -19,6 +19,9 @@
 ; Not required by the checker -- only by rules. This one needs it.
 (declare-const not (-> Bool Bool))
 
+; Deliberately has no SMT translation; exercises the incomplete verdict.
+(declare-const opaque Bool)
+
 ; The one rule: from a formula and its negation, derive false.
 ;
 ; Enough to make a refutation possible, which is what the checker is *for*: its

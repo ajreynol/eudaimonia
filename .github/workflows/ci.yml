@@ -27,8 +27,8 @@ jobs:
           test -x "$HOME/.elan/bin/lake" || { echo "elan left no lake shim" >&2; exit 1; }
 
       # Generates a checker for each option configuration, installs its
-      # calculus, and runs that project's own CI. Around two minutes: the
-      # Eunoia compiler is built once and shared, and only the small examples
+      # calculus, and runs that project's own CI. The Eunoia compiler and
+      # Mathlib dependencies are prepared once and shared. Only small examples
       # are built -- CPC is generated and installed but not compiled, which
       # would take minutes and exercises the compiler rather than the generator.
       - name: Generate and check every configuration
@@ -71,7 +71,6 @@ jobs:
           new_checker/new-checker.sh --checker Mac --calculus Hello \
             --spec new_checker/examples/hello --out new_checker/checkers/.mac
           cd new_checker/checkers/.mac/Mac
-          ./install/get-eo-compiler.sh
-          ./install/install-hello.sh
+          ./scripts/setup.sh --proofs
           ./scripts/run-ci.sh
 

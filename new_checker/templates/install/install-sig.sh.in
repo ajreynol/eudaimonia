@@ -105,6 +105,11 @@ MINI_RULES="@MINI_RULES@"
 # into the Eunoia library, which this checker has. Installed by default.
 NO_PARSER=0
 PARSER_GIVEN=0
+# Respect the generated project's parser choice unless this invocation overrides it.
+if [ -f "${DEFS_DIR}/profile.conf" ]; then
+  . "${DEFS_DIR}/profile.conf"
+  [ "${PROFILE_PARSER:-yes}" != no ] || NO_PARSER=1
+fi
 RULES=()
 RULES_GIVEN=0
 
@@ -167,28 +172,6 @@ fi
 SEMANTICS="${SEMANTICS:-${DEFS_DIR}/@CALCULUS@.eos}"
 SMT_SEMANTICS="${SMT_SEMANTICS:-${DEFS_DIR}/smt.eos}"
 
-# Whether the parser is installed is the one entry in the profile that is a
-# *choice* rather than a fact about the calculus, and a plain run of this
-# script can disagree with the record: a checker generated with --no-parser
-# gets one back. That is said out loud rather than done quietly.
-#
-# The record is deliberately *not* taken as the default, and the reason is a
-# defect rather than a preference: a checker with no parser does not build
-# today, because Api.lean's `check_proof` calls `parseProof` and only the
-# generated parser defines it. Honouring the record here would turn that into
-# a broken install. See `--no-parser` under rough edges in the Eudaimonia
-# roadmap.
-if [ "${PARSER_GIVEN}" = "0" ] && [ "${MINI}" = "0" ] && [ -f "${DEFS_DIR}/profile.conf" ]; then
-  case "$(sed -n 's/^PROFILE_PARSER=//p' "${DEFS_DIR}/profile.conf" | tr -d '"'"'"' ')" in
-    no)
-      echo "note: install/defs/profile.conf records parser=no, and this run is"
-      echo "      installing one anyway. --no-parser honours the record; a"
-      echo "      checker without the parser does not build today, which is why"
-      echo "      the record is not taken automatically."
-      ;;
-  esac
-fi
-
 for f in "${SIGNATURE}" "${SEMANTICS}"; do
   [ -f "${f}" ] || { echo "error: ${f} not found." >&2; exit 1; }
 done
@@ -224,7 +207,9 @@ if [ "${EOC_DEV_MODE:-0}" = "1" ]; then
   echo "      ${EOC_ETHOS_BRANCH:-a branch}, so this install is not reproducible."
 fi
 
-OUT_DIR="${DEPS_DIR}/eoc-out"
+# Compiler binaries can be shared by multiple projects; generated intermediates
+# belong to this project so concurrent installs cannot overwrite each other.
+OUT_DIR="${repo_root}/.lake/eoc-out/${PACKAGE}"
 BUILD_DIR="${EOC_BUILD_DIR:-${EOC_ETHOS_DIR}/build-eoc}"
 DEST_DIR="${PACKAGE_DIR}"
 
@@ -256,8 +241,13 @@ EOC_CORE="Logos"
 LEAN_OUTPUTS=(
   "${EOC_CORE}.lean:@CHECKER@.lean"
   "${EOC_CORE}Term.lean:@CHECKER@Term.lean"
+  "${EOC_CORE}TermOrder.lean:@CHECKER@TermOrder.lean"
   "Parser.lean:Parser.lean"
   "SmtEval.lean:SmtEval.lean"
+  "SmtReal.lean:SmtReal.lean"
+  "SmtSyntax.lean:SmtSyntax.lean"
+  "SmtTyping.lean:SmtTyping.lean"
+  "SmtTranslate.lean:SmtTranslate.lean"
   "SmtModelDefs.lean:SmtModelDefs.lean"
   "SmtValueOrder.lean:SmtValueOrder.lean"
   "SmtModel.lean:SmtModel.lean"
@@ -289,6 +279,30 @@ rename_core() {
     -e "s/${EOC_CORE}\\.Sexp/@FORMAT@.Sexp/g" \
     "${file}"
   rm -f "${file}.bak"
+}
+
+# EOC currently emits an unreachable catch-all when every rule is supported by
+# a dispatcher. Lean rejects that alternative. Remove it only when the explicit
+# branches cover exactly the generated CRule constructors.
+normalize_dispatcher() {
+  python3 - "${CORE_MODULE}" "$1" <<'PYDISPATCH'
+from pathlib import Path
+import re, sys
+term, dispatcher = map(Path, sys.argv[1:])
+enum = re.search(r'inductive CRule\s*:.*?where\n(.*?)\nderiving', term.read_text(), re.S)
+if enum is None:
+    sys.exit('error: cannot locate generated CRule constructors')
+constructors = set(re.findall(r'^\s*\|\s+(\S+)\s*:', enum[1], re.M))
+text = dispatcher.read_text()
+parts = text.split('  cases r with\n')
+for i in range(1, len(parts)):
+    body = parts[i]
+    branches = set(re.findall(r'^  \| (\S+) =>', body, re.M)) - {'_'}
+    if constructors and branches == constructors:
+        body = re.sub(r'\n  -- Every rule unsupported[^\n]*\n  \| _ =>\n      exact False.elim \(hProg rfl\)\n', '\n', body, count=1)
+        parts[i] = body
+dispatcher.write_text('  cases r with\n'.join(parts))
+PYDISPATCH
 }
 
 # Every name rename_core is responsible for is gone from the installed tree.
@@ -535,6 +549,16 @@ LEAN_DIR="${OUT_DIR}/lean"
   exit 1
 }
 
+# Check the whole compiler interface before replacing any installed module.
+for pair in "${LEAN_OUTPUTS[@]}"; do
+  src="${pair%%:*}"
+  [ "${NO_PARSER}" = 0 ] || [ "${src}" != Parser.lean ] || continue
+  [ -f "${LEAN_DIR}/${src}" ] || {
+    echo "error: ${LEAN_DIR}/${src} was not generated; nothing was installed." >&2
+    exit 1
+  }
+done
+
 # The calculus profile.
 #
 # install/defs/profile.conf records high-level facts about the calculus that
@@ -578,7 +602,7 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   d_logos=no
   if [ -n "${SMT_SEMANTICS}" ]; then
     d_smt="$(file_digest "${SMT_SEMANTICS}" 2>/dev/null || true)"
-    [ "${d_smt}" != "691e8cf9ba5e254b1ab600ab3e88d392" ] || d_logos=yes
+    [ "${d_smt}" != "64b8b9bb111b25f4d0ff8b65715a3aa4" ] || d_logos=yes
   fi
 
   echo "==> Checking the calculus profile"
@@ -613,6 +637,8 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   if [ -n "${SMT_SEMANTICS}" ] && [ -f "${upstream_smt}" ]; then
     if cmp -s "${SMT_SEMANTICS}" "${upstream_smt}"; then
       printf '    %-16s %-4s  (matches the compiler own semantics)\n' "smt-drift" "none"
+    elif [ "${d_logos}" = yes ]; then
+      printf '    %-16s %s\n' "smt-source" "pinned Logos semantics (differs from the compiler fixture)"
     else
       printf '    %-16s %-4s  <- yours %s lines, the compiler ships %s\n' \
         "smt-drift" "yes" \
@@ -670,7 +696,7 @@ contract_errors=()
 
 TERM_MODULE="${LEAN_DIR}/${EOC_CORE}Term.lean"
 CORE_MODULE="${LEAN_DIR}/${EOC_CORE}.lean"
-SPEC_MODULE="${LEAN_DIR}/Spec.lean"
+SPEC_MODULE="${LEAN_DIR}/SmtTranslate.lean"
 
 # 1. An operator named `and`.
 #
@@ -775,6 +801,7 @@ for pair in "${LEAN_OUTPUTS[@]}"; do
   mkdir -p "$(dirname "${DEST_DIR}/${name}")"
   cp "${LEAN_DIR}/${src}" "${DEST_DIR}/${name}"
   rename_core "${DEST_DIR}/${name}"
+  [ "${name}" != Proofs/RuleLemmas.lean ] || normalize_dispatcher "${DEST_DIR}/${name}"
   prepend_header "${DEST_DIR}/${name}"
 done
 

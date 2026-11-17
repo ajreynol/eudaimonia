@@ -1,0 +1,24 @@
+module
+
+-- **OPEN.** CPC's stability predicates, with the calculus-specific closedness
+-- bridge left to prove. This is a semantic obligation, not a placeholder
+-- invariant. In Logos it is proved in Proofs/Closed/Support.lean.
+public import @CALCULUS@.Proofs.RuleSupport.Contract
+import all @CALCULUS@.Proofs.RuleSupport.Contract
+
+public section
+
+open Eo Smtm
+
+def StableInAnyVarModel (M : SmtModel) (P : Term) : Prop :=
+  ∀ N, model_wf N -> model_agrees_on_globals M N ->
+    eo_interprets N P true
+
+def StableWhenTrueInAnyVarModel (P : Term) : Prop :=
+  ∀ M, model_wf M -> eo_interprets M P true ->
+    StableInAnyVarModel M P
+
+theorem stableWhenTrueInAnyVarModel_of_closed
+    (P : Term) (_hClosed : __eo_is_closed P = Term.Boolean true) :
+    StableWhenTrueInAnyVarModel P := by
+  sorry

@@ -1,12 +1,14 @@
 name = "@CHECKER@"
 version = "0.1.0"
 defaultTargets = ["@FORMAT@", "@CALCULUS@", "@EXE@"]
+weakLeanArgs = ["-j1"]
 
 # Reading the input proof format: the s-expression reader and the table-driven
 # proof parser. Independent of the calculus -- @CALCULUS@/Parser.lean is the
 # operator table it reads, and that is what is generated from the signature.
 [[lean_lib]]
 name = "@FORMAT@"
+allowImportAll = true
 
 # The calculus: the proof rules, the terms they are stated about, and the
 # semantics they are proven correct against. The modules compiled from
@@ -17,6 +19,9 @@ name = "@FORMAT@"
 # rather than by a failed build. See "Compiles, proven, open" in README.md.
 [[lean_lib]]
 name = "@CALCULUS@"
+roots = []
+globs = ["@CALCULUS@", "@CALCULUS@.@CHECKER@", "@CALCULUS@.@CHECKER@Term", "@CALCULUS@.@CHECKER@TermOrder", "@CALCULUS@.Parser", "@CALCULUS@.SmtEval", "@CALCULUS@.SmtSyntax", "@CALCULUS@.SmtTyping", "@CALCULUS@.SmtTranslate", "@CALCULUS@.TranslationChecks", "@CALCULUS@.Api", "@CALCULUS@.Diagnostics"]
+allowImportAll = true
 
 @MINI_LIB@# The checker: the executable that reads a proof and reports a verdict.
 [[lean_exe]]

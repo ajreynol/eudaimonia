@@ -34,8 +34,8 @@ module
 --
 -- The Logos experience report has the sizes:
 --   @EUDAIMONIA@/blob/main/docs/logos-experience-report.md
-public import @CALCULUS@.Proofs.Assumptions
-import all @CALCULUS@.Proofs.Assumptions
+public import @CALCULUS@.Proofs.Common
+import all @CALCULUS@.Proofs.Common
 
 @[expose] public section
 
@@ -52,12 +52,6 @@ def premiseTermList (s : CState) : CIndexList -> List Term
   | CIndexList.nil => []
   | CIndexList.cons n premises => __eo_state_proven_nth s n :: premiseTermList s premises
 
-namespace RuleProofs
-
-/-- That a term has a counterpart in the SMT-LIB semantics. -/
-def eo_has_smt_translation (t : Term) : Prop := eoHasSmtTranslation t
-
-end RuleProofs
 
 /-- Every term in the list has EO type `Bool`. -/
 def AllHaveBoolType (ts : List Term) : Prop :=

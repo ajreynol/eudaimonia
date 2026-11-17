@@ -33,7 +33,7 @@ namespace Smtm
 The obligation is narrower than it looks, because `Proofs/TypeDefaults.lean`
 already carries the hard half — and carries it *proven*.
 
-`type_default_typed_of_inhabited` and `type_default_canonical_of_inhabited_wf_rec`
+`type_default_typed` and `type_default_canonical_of_inhabited_wf_rec`
 say that an **inhabited**, recursively well-formed type has a default value that
 is both correctly typed and canonical. Those transfer unchanged from Logos.
 
@@ -47,12 +47,13 @@ calculus-specific.
 Every well-formed type is inhabited by a canonical value of that type.
 
 **This is the real obligation.** With it, a model follows: map every symbol to
-the default value of its type and the three conjuncts of `model_wf` are the two
+the default value of its type and the model obligations of `model_wf` are the two
 proven theorems in `Proofs/TypeDefaults.lean` plus bookkeeping.
 -/
-theorem canonical_type_inhabited_of_type_wf (T : SmtType) :
+theorem canonical_type_inhabited_of_type_wf (uc : SmtUSortDom)
+    (_huc : usort_dom_wf uc) (T : SmtType) :
     __smtx_type_wf T = true ->
-    ∃ v : SmtValue, __smtx_typeof_value v = T ∧ __smtx_value_canonical v = true := by
+    ∃ v : SmtValue, __smtx_typeof_value v = T ∧ __smtx_value_canonical uc v = true := by
   sorry
 
 /--

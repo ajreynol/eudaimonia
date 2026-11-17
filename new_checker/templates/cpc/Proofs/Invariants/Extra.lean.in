@@ -1,0 +1,6 @@
+module
+
+-- CPC's extra invariant: assumptions remain true under variable-model changes.
+-- Its definitions and preservation lemmas live in Invariants/Stability.lean.
+public import @CALCULUS@.Proofs.Invariants.Stability
+import all @CALCULUS@.Proofs.Invariants.Stability

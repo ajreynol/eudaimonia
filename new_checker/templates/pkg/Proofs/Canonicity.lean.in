@@ -42,7 +42,7 @@ this shape -- though a structured kind is where it stops being one line, because
 canonicity of a map or a sequence is a real property rather than a reduction.
 -/
 theorem model_eval_boolean_canonical (M : SmtModel) (b : SmtEval.native_Bool) :
-    __smtx_value_canonical (__smtx_model_eval M (SmtTerm.Boolean b)) = true := by
+    __smtx_value_canonical M.usortDom (__smtx_model_eval M (SmtTerm.Boolean b)) = true := by
   simp [__smtx_model_eval, __smtx_value_canonical]
 
 end Smtm

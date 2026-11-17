@@ -42,8 +42,8 @@ yours to supply rather than fixed in advance. Three things are yours to choose:
 The two names are separate because a checker is a checker *of* a calculus, and
 the layout a run generates is `<checker>/<calculus>/` for that reason.
 
-Logos is the reference this is modeled on and nothing more: it is not what a
-run generates, and no part of it is vendored here. The default names in
+A run produces a standalone checker and needs no Logos checkout. Shared parser
+and proof templates are seeded from the Logos revision recorded under Status. The default names in
 `new_checker/config.sh` are placeholders — `MyChecker` and `MyCalculus` — chosen
 so that a generated project is never mistaken for an existing checker.
 
@@ -169,7 +169,7 @@ names what is missing; `scripts/build.sh` checks for `lake`.
 
 | | |
 | --- | --- |
-| **Linux** | what CI runs on every push — six configurations, each built and checked |
+| **Linux** | what CI runs on every push — seven configurations, each built and checked |
 | **macOS** | a generate-install-build-check smoke test runs on `macos-latest` alongside it |
 | **Windows** | not supported directly. WSL behaves as Linux |
 
@@ -207,7 +207,7 @@ new_checker/new-checker.sh --checker Demo --calculus Cpc --spec new_checker/exam
 `new_checker/new-checker.sh --help` lists the rest. Then build what it wrote:
 
 ```bash
-cd new_checker/checkers/Demo && lake build
+cd new_checker/checkers/Demo && scripts/setup.sh
 ```
 
 ### Starting a new calculus
@@ -215,9 +215,7 @@ cd new_checker/checkers/Demo && lake build
 ```bash
 new_checker/new-checker.sh --checker Demo --calculus Logic --dummy-rule
 cd new_checker/checkers/Demo
-install/get-eo-compiler.sh
-install/install-logic.sh
-scripts/build.sh
+scripts/setup.sh
 test/regress/run.sh
 ```
 
@@ -261,9 +259,8 @@ A generated checker is **pinned**: `DEV_MODE=0`, and `ETHOS_VERSION` names the
 commit. Two runs a month apart build the same compiler, and a checker can be
 regenerated identically later.
 
-The Eunoia compiler is developed on the **`ethosEoc3`** branch of cvc5/ethos
-and reaches **`main`** as squashed releases. **The pin follows `main`**, and
-what it needs of a commit there is two options `driver.py` has to carry:
+The compiler pin matches the Logos reference baseline. It must provide two
+options in `driver.py`:
 
 | option | what building without it would give up |
 | ------ | -------------------------------------- |
@@ -292,30 +289,15 @@ try something, not the default.
 
 ### Advancing the pin
 
-The commit is not the whole pin. `install/defs/smt.eos` is a **snapshot** of
-that commit's `tools/eoc/semantics/smt.eos`, handed back to the compiler with
-`--smt-semantics` so the generated Lean does not move when the compiler does.
-The Eunoia semantics format is still changing, so a snapshot taken at one commit
-will not generally parse against another: the two have to move together.
+The compiler pin, semantics snapshots, generated module layout, and proof
+templates must be reviewed together. The current snapshots are Logos's
+`install/defs/{Cpc.eos,smt.eos}` at the revision recorded under Status.
 
-`scripts/bump-eoc.sh` moves them together.
-
-```bash
-scripts/bump-eoc.sh --dry-run     # what would change
-scripts/bump-eoc.sh               # advance to the head of main
-scripts/bump-eoc.sh --commit <sha>
-```
-
-It rewrites `ETHOS_VERSION`, refreshes `new_checker/examples/*/smt.eos` and
-`new_checker/examples/cpc/Cpc.eos` from that commit, and updates the digest the
-calculus profile reports `logos-smt` from. Then run `scripts/run-ci.sh`: the
-semantics moving means what the compiler generates may have moved, and anything shipped
-*proven* — `ModelWf.lean`, `Proofs/{TypeDefaults,TypePredicates,Canonicity}.lean`
-— is proven against the model that semantics generates.
-
-It is modelled on `scripts/bump-eoc-version.py` in Logos, which does the same
-for a single package. The difference is what each pins: Logos ships no
-`smt.eos` and tracks the compiler's own, so it synchronizes `Cpc.eos` alone.
+`scripts/bump-eoc.sh` advances the compiler while preserving both Logos
+semantics snapshots. `--refresh-smt` explicitly selects the compiler's SMT
+fixture for testing. Update the semantics and proof templates together when
+advancing the Logos reference baseline. Run `scripts/run-ci.sh` after any
+update: a semantics change can invalidate previously proven model facts.
 
 ### Ethos is already there
 
@@ -337,74 +319,37 @@ calls `incomplete` is agreement, not disagreement.
 
 `install/get-eo-compiler.sh --no-ethos` skips building it.
 
-## Design principles
+## Checker invariants and verification
 
-Two commitments, and a tradeoff between them that is the user's to resolve.
+Generated checkers start with **CPC's checker invariants and rule contract** by
+default. `--no-cpc-invariants` selects the previous custom-contract scaffold;
+`--cpc-invariants` explicitly enables the default. The corresponding setting in
+`new_checker/config.sh` is `CPC_INVARIANTS="yes"`.
 
-### Everything ships compiling
+The default seeds typing, translation, contextual truth and variable-stability
+invariants, `RulePremiseEvidence`, `StepRuleProperties`,
+`StepPopRuleProperties`, the checker state proofs, rule bridges and the checker
+soundness proof. These are editable hand-written files, preserved by every
+signature installation, in both the full package and `--mini` packages.
 
-A generated checker builds from the first command, before anything is proven.
-`warningAsError` is deliberately not set on the calculus library, so a `sorry`
-is a warning and a file containing one still compiles.
+**A seeded contract does not prove a new calculus sound.** Each rule still has
+its own proof obligation. `Proofs/Semantics.lean` leaves the translation/typing
+and Boolean evaluation bridges open, and `Proofs/StabilitySupport.lean` leaves
+closed-formula stability open. Those facts depend on the generated translation
+and semantics. Other requested front-end theorems may also remain open.
+`check-proof-hygiene.sh` reports the outstanding work.
 
-That makes the build a signal about *structure* rather than about progress.
-A red build means something is genuinely broken; it never means "there is work
-left". What is unproven is reported by `scripts/check-proof-hygiene.sh` and
-`scripts/rule-status.sh`, which is where you should look.
+The executable and the verification project are separate, following current
+Logos. `scripts/setup.sh` fetches the pinned compiler, installs the signature
+and builds a runnable checker. Repeating it reuses the installed compiler.
+The runtime has no Mathlib dependency. `scripts/setup.sh --proofs` also prepares
+`verification/`, downloads the required Mathlib caches, and builds
+`<Calculus>.ApiCorrect`. After setup, `scripts/build.sh <Calculus>.Proofs.Checker`
+automatically selects the verification project.
 
-Four kinds of file, and every one says which it is in its own header:
-
-| | compiles? | `sorry` of its own? | you edit it? |
-| --- | --- | --- | --- |
-| **GENERATED** | yes | no | never — the next install overwrites it |
-| **PROVEN** | yes | no | never |
-| **FINISHED** | yes | no, but it depends on one | never |
-| **OPEN** | yes | **yes** | **yes** — that `sorry` is the work |
-
-`ApiCorrect.lean` is the case that makes the distinction worth having. It states
-soundness about the text of a proof file and derives it from
-`Proofs/Checker.lean`. It compiles, it has no `sorry` of its own, and it is
-finished — you will not edit it — but it is not proven, because what it rests on
-is not.
-
-### Minimal design imposed on your checker
-
-The template decides as little as it can about how *your* proofs are organised.
-
-Logos is the reference, and it is tempting to copy more of it than is wise.
-Where Logos has made a choice that a different checker might reasonably make
-differently — what a rule must prove, how premise evidence is packaged, what
-counts as an extra invariant — the template leaves the decision open rather than
-shipping Logos's answer as though it were forced.
-
-The rule of thumb: **port facts, not structure.**
-
-- `Proofs/TypeDefaults.lean` is a *fact* about the generated model — an
-  inhabited, well-formed type has a typed canonical default. It constrains
-  nothing about how you write your proofs, so it is ported and proven.
-- `RuleSupport/Contract.lean` in Logos defines `StepRuleProperties`: what a rule
-  is obliged to establish. That is *structure*. Porting it would fix your
-  checker/rule contract before you have written a rule, so
-  `Proofs/RuleSupport/Support.lean` ships as a **stub** instead: the hypotheses
-  a rule is *given* are defined for real, so rule statements are not vacuous;
-  the obligations it must *establish* are deliberately unprovable, so rules
-  compile but none can be closed except with `sorry`.
-
-### The tradeoff
-
-These pull against each other, and neither answer is right in general.
-
-Porting more from Logos means less to write, and a checker whose shape you
-inherited. Porting less means more to write, and a checker that is yours. A
-project reproducing CPC closely wants the first; one whose calculus is genuinely
-different wants the second, and would find inherited structure actively in the
-way.
-
-The template currently sits toward the second, and says so where it matters:
-each `OPEN` file describes what belongs in it and what Logos put there, so
-adopting Logos's answer is always available and never assumed. Where that
-balance should sit is a decision for whoever is building the checker, and
-changing it means changing the templates rather than working around them.
+With `--no-cpc-invariants`, checker invariants remain placeholders and rule
+obligations remain deliberately unprovable until the author supplies a contract.
+This option is for calculi whose proof architecture needs a different design.
 
 ## What a run produces
 
@@ -415,22 +360,19 @@ Logos's.
 
 ```text
 <Checker>/                 <- the generated project, standalone
-  <Calculus>/                the calculus: 25 modules + one file per rule
+  <Calculus>/                the calculus and one proof file per rule
   <Format>/                  reading the proof format   (--format-name)
   install/                   signature, semantics, and the compiler
   scripts/ docs/ test/       build, check, document, regress
   Main.lean lakefile.toml lean-toolchain README.md
 ```
 
-End to end, against the CPC example — 9 signature-wide modules and 591 rule
-stubs:
+End to end, against the CPC example:
 
 ```bash
 new_checker/new-checker.sh --checker Demo --calculus Cpc --spec new_checker/examples/cpc
 cd new_checker/checkers/Demo
-install/get-eo-compiler.sh
-install/install-cpc.sh
-scripts/build.sh
+scripts/setup.sh
 scripts/run-ci.sh
 ```
 
@@ -438,7 +380,7 @@ scripts/run-ci.sh
 proofs get the verdicts they should, ethos agrees with all of them, and
 reinstalling from the signature reproduces the package byte-for-byte.
 
-CPC is also where `--mini` earns its keep. 591 rules is minutes to build, which
+CPC is also where `--mini` earns its keep. 614 compiled rules take minutes to build, which
 makes developing a proof about the checker painful, so adding `--mini` to that
 first command generates `CpcMini` alongside `Cpc` — the same signature cut to
 the five rules in `new_checker/examples/cpc/mini-rules`, no parser, filled in by
@@ -449,7 +391,7 @@ use for one.
 The result reports one of three verdicts, and a rejection says *where* —
 `incorrect` names the command that got stuck, `incomplete` names what the
 semantics does not model. What it cannot say is that any of this is **proven**:
-`Proofs/Checker.lean` holds the soundness theorem and it is a `sorry`. Those are
+the soundness theorem still depends on open semantic bridges and rule proofs. Those are
 separate axes, and `scripts/rule-status.sh` is where progress shows, not the
 verdict.
 
@@ -464,7 +406,7 @@ new_checker/               self-contained checker generator
   new-checker.sh              main entry point
   config.sh                   defaults for a run
   run-ci.sh                   generate every configuration and run its own CI
-  bump-eoc.sh                 update the compiler pin and semantics together
+  bump-eoc.sh                 update the compiler pin; optionally try its SMT fixture
   templates/                 one template per generated file
     pkg/ eunoia/               the calculus and proof-format libraries
     starter/                   the --dummy-rule specification and proofs
@@ -501,103 +443,28 @@ generator.
 
 ## Status
 
-A run produces a **working checker**, end to end: `new-checker.sh` writes the
-project, `install/get-eo-compiler.sh` builds the Eunoia compiler, and
-`install/install-<calc>.sh` compiles the signature into Lean over the stubs.
-The result builds clean, runs, parses the Eunoia proof format, and reports one
-of three verdicts. CPC — 591 rules — generates, installs, and builds.
+The reference baseline is [Logos `cf187429`](https://github.com/cvc5/logos/tree/cf18742973861b3718d04c5f25775448098ff474),
+with Ethos `947c5cdb4d847aa05cf1fce8f4cb8386bcf99d72` and Lean 4.34.0.
+The CPC example contains 616 rule declarations and compiles to 614 rules
+(`trust` and `beta-reduce` are omitted). Its signature and both semantics snapshots
+come from that Logos revision; the semantics are maintained in Logos.
 
-What is not done is the correctness development: the checker layer, and the
-per-rule proofs. See [What is not there](#what-is-not-there) below and
-**[TODO.md](TODO.md)**, which sets it out item by item against the Logos files
-each corresponds to.
+The generated compiler interface includes `LogosTermOrder` (renamed for the
+checker), `SmtReal`, `SmtSyntax`, `SmtTyping`, and `SmtTranslate`. The shared
+parser includes datatype elaboration. Runtime imports stay on the static side
+of that boundary; semantic models and proofs live in `verification/`.
 
-### What CI guarantees
+`scripts/run-ci.sh` generates seven configurations covering the default CPC
+invariants, the custom-contract opt-out, scopes, list premises, starter rules,
+theorem subsets, renamed formats and disabled parsing. Each runs its generated
+project's CI. Checks include runtime and proof compilation, regression verdicts,
+Ethos comparison, and regeneration. The installer removes EOC's redundant
+wildcard only when explicit dispatcher branches cover every rule, so the
+rule dispatcher is included in module compilation.
 
-`scripts/run-ci.sh` generates a checker for **six option configurations** and,
-for each, runs **that project's own `scripts/run-ci.sh`** — not a bespoke script
-written to pass. What is tested is what a user gets. It then generates and
-installs CPC. The whole suite is about **105 seconds**, so it runs on every push.
-
-Each generated project's CI is five groups:
-
-| group | what it establishes |
-| ----- | ------------------- |
-| `build` | the library and the executable build |
-| `modules` | **every module the package ships compiles** — `sorry` and all. One exclusion: `Proofs/RuleLemmas.lean` |
-| `regress` | the regression proofs get the verdicts they should — all three, plus a parse error |
-| `ethos` | **the same proofs, cross-checked against ethos** — the reference Eunoia checker, an independent implementation, built from the same tree |
-| `regeneration` | reinstalling from the signature reproduces the package **byte-for-byte** |
-
-Two of those are stronger than they look. `ethos` is a differential check: a
-verdict is not just what our Lean says, it is what our Lean and an independent
-checker both say. `regeneration` means the package is genuinely a function of
-its specification — drift between the signature and the Lean is caught rather
-than accumulating.
-
-And because `modules` compiles everything, **a red build means something is
-broken, not that something is unfinished.** That is what makes the suite usable
-as a signal at all: unfinished is the normal state of a checker under
-development, so it cannot be what failure means.
-
-The six configurations cover the option surface that changes what is written:
-signature source, `--dummy-rule`, `--theorems none`, a theorem subset,
-`--format-name` and `--no-parser` — the last of these at generation time only.
-A plain install puts the parser back whatever the profile records, so the
-`Renamed` configuration exercises the *option* and not a checker that has no
-parser. [docs/limitations.md](docs/limitations.md) says why, and it is a defect
-rather than a decision.
-
-`--mini` is covered by CPC, which is generated and installed with it after the
-six.
-
-### What is incorporated from Logos
-
-Logos is a verified checker for a 591-rule calculus, and the parts of it that
-generalize are copied in **complete and proven**, not restated as stubs:
-
-| | |
-| --- | --- |
-| `ApiChecks.lean` | each executable check tied to the theorem component it stands for |
-| `Api.lean`, `Diagnostics.lean` | what the executable does with a file, and where a rejected proof broke |
-| `ModelWf.lean` | what a well-formed model gives you, proven against the generated `model_wf` |
-| `Proofs/Assumptions.lean` | the side conditions, and deciding them |
-| `Proofs/TypeDefaults.lean`, `Proofs/TypePredicates.lean` | ported from Logos's proof-modularity work: an inhabited well-formed type has a typed canonical default, and type inhabitation and value canonicity |
-| `Proofs/Canonicity.lean` | evaluating a literal gives a value in normal form |
-| `Proofs/Invariants/Extra.lean` | the calculus-specific seam, `True` for a calculus that needs nothing |
-
-**57 declarations over 1,085 lines, and not one `sorry` among them.** A
-generated checker starts with that rather than with an empty file and a
-description. Counted over the nine files above as the templates render them; the
-only occurrences of the word are in the headers saying there are none.
-
-The rule for what gets copied is **port facts, not structure**: a fact about the
-generated model constrains nothing about how you write your proofs, so it is
-ported; a *contract* — what a rule is obliged to establish — is a design
-decision your calculus should own, so it is not. That is why
-`Proofs/RuleSupport/Support.lean` is a stub rather than a copy of Logos's
-`Contract.lean`, and why its obligations are deliberately unprovable: a stub
-that could be closed by `trivial` would let 591 rules report as proven having
-proven nothing.
-
-Upstream modularity work is tracked and adopted as it lands, and pushed for
-where it is missing. In Logos, `Proofs/CheckerState.lean` is **1,399 lines and
-the same in the 591-rule package and the 5-rule one**, apart from the eight
-import lines that name the package — re-read at `c8165b2a`, 2026-09-20. That is
-precisely what makes a file inheritable by a generated checker rather than
-maintained per calculus. `docs/eoc-requests.md` is the running list of where
-that work still has to happen upstream, ranked.
-
-### What is not there
-
-A generated checker ships **compiling**, not proven: the correctness development
-is the outstanding work, and `Proofs/CheckerCore.lean` and
-`Proofs/RuleSupport/Support.lean` are the stubs it starts from. Both define the
-hypotheses a proof is given for real, and leave what it must establish as
-propositions nothing can prove by accident.
-
-**[docs/limitations.md](docs/limitations.md)** has the detail, and
-[TODO.md](TODO.md) the plan.
+CPC is generated and installed in full and as a mini package. A full CPC proof
+build is intentionally outside this suite. Generated rule proofs still begin as
+`sorry`; no checker is verified merely because it was generated.
 
 ## How this repository is maintained
 

@@ -1,5 +1,12 @@
 # Notes for the eoc developer
 
+> Current baseline (2026-11-17): generated checkers now use Logos `cf187429`,
+> Ethos `947c5cdb` and Lean 4.34.0, split runtime from verification, and seed
+> CPC checker invariants by default. The historical measurements and requests
+> below predate that update. See the [current limitations](limitations.md)
+> for remaining obligations.
+
+
 What a *template* for Logos-like checkers needs from `ethos-eoc`, and why.
 
 Eudaimonia generates a checker for a calculus that is not CPC. Everything it

@@ -23,6 +23,13 @@ jobs:
       - name: Build
         run: scripts/build.sh
 
+      # Semantic models and proofs use the separate verification project.
+      # Enable when a full rule-proof build fits this project's CI budget.
+      # - name: Verification
+      #   run: |
+      #     scripts/prepare-verification.sh
+      #     scripts/build.sh @CALCULUS@.ApiCorrect
+
       # Proof hygiene is deliberately not run yet.
       #
       # `scripts/check-proof-hygiene.sh` rejects `sorry`, `admit` and `axiom`
@@ -31,8 +38,8 @@ jobs:
       # worth turning on, and worth turning on early.
       #
       # It cannot run from the first commit: a freshly generated checker has
-      # one `sorry` per rule of the signature, plus the soundness theorem in
-      # @CALCULUS@/Proofs/Checker.lean, so it would fail every build. A CI that
+      # one `sorry` per rule plus open semantic bridge obligations, so it would
+      # fail every build. A CI that
       # is red by construction is one nobody reads.
       #
       # TO ENABLE, once the rule proofs are discharged: uncomment the step

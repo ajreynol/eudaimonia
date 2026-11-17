@@ -103,6 +103,11 @@ MINI_RULES=""
 # be red from the start.
 HYGIENE_CI="no"
 
+# Start with CPC's checker invariants, rule contract, and checker proofs.
+# Disable for a calculus that needs to design its own checker/rule contract.
+# Signature installation always preserves these hand-written files.
+CPC_INVARIANTS="yes"
+
 # With no signature given, write a working starter -- a one-rule signature, its
 # semantics and regression proofs covering every verdict -- instead of commented
 # stubs. Off by default; `--dummy-rule` turns it on.
@@ -119,4 +124,4 @@ FORMAT="Eunoia"
 THEOREMS="all"
 
 # The Lean toolchain the generated project pins.
-TOOLCHAIN="leanprover/lean4:v4.33.0"
+TOOLCHAIN="leanprover/lean4:v4.34.0"

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+
+# Set up the compiler, install the calculus, and build a working checker.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${repo_root}"
+PROOFS=0
+JOBS=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --proofs) PROOFS=1; shift ;;
+    --jobs) JOBS="${2:?--jobs requires a value}"; shift 2 ;;
+    --jobs=*) JOBS="${1#*=}"; shift ;;
+    -h|--help)
+      echo 'Usage: scripts/setup.sh [--proofs] [--jobs N]'
+      echo 'Build the compiler once, install the signature, and build @EXE@.'
+      echo '--proofs also downloads Mathlib caches and builds the soundness scaffold.'
+      exit 0 ;;
+    *) echo "unrecognized option $1" >&2; exit 2 ;;
+  esac
+done
+command -v lake >/dev/null 2>&1 || {
+  echo 'error: lake was not found. Install Lean with elan first.' >&2; exit 1;
+}
+with_jobs() {
+  if [ -n "${JOBS}" ]; then "$@" --jobs "${JOBS}"; else "$@"; fi
+}
+compiler_ready() {
+  [ -f install/deps/eoc-env.sh ] || return 1
+  local expected_version
+  expected_version="$(sed -n 's/^ETHOS_VERSION="\([0-9a-f]*\)"$/\1/p' install/get-eo-compiler.sh)"
+  # Inspect in a subshell so recorded paths do not override setup's options.
+  (
+    . install/deps/eoc-env.sh
+    [ -f "${EOC_DRIVER:-}" ] && [ -x "${EOC_ETHOS_EOC:-}" ] || exit 1
+    [ -z "${expected_version}" ] || [ "${EOC_DEV_MODE:-0}" = 1 ] ||
+      [ "${EOC_ETHOS_VERSION:-}" = "${expected_version}" ]
+  )
+}
+if ! compiler_ready; then
+  with_jobs install/get-eo-compiler.sh
+fi
+with_jobs install/install-@CALCLOWER@.sh
+if [ "@MINI_ENABLED@" = yes ]; then
+  with_jobs install/install-@CALCLOWER@.sh --mini
+fi
+scripts/build.sh
+if [ "${PROOFS}" = 1 ]; then
+  scripts/prepare-verification.sh
+  scripts/build.sh @CALCULUS@.ApiCorrect
+fi

@@ -14,8 +14,8 @@ usage() {
 Usage: new_checker/new-checker.sh [OPTION]...
 
 Generate the Lake project for a proof checker, as <CHECKER>/<CALCULUS>/: a
-package that builds, an executable that runs, and a place for the calculus to
-go once there is one.
+project ready for signature installation, a runtime checker, and a separate
+verification project. Run scripts/setup.sh inside it after supplying a calculus.
 
 It is written under new_checker/checkers/ by default, which is not kept
 in git, so trying the generator out and working on the templates leaves nothing
@@ -62,12 +62,14 @@ Options:
                         <spec>/mini-rules when a --spec directory has one, as
                         new_checker/examples/cpc does
   --[no-]hygiene-ci     whether CI rejects `sorry` from the first commit
+  --[no-]cpc-invariants seed CPC's invariants, rule contract and checker proofs
+                        (default: enabled). Disable for custom contract stubs
   --theorems LIST       which front-end theorems to include, comma-separated
                         from: translation, nonvacuity, canonicity, modelwf.
-                        `all` (the default) or `none`. Four files are always
-                        generated whatever this says: Proofs/TypePreservation,
-                        Proofs/TypeDefaults, Proofs/TypePredicates and the
-                        invariant slot Proofs/Invariants/Extra
+                        `all` (the default) or `none`. Checker dependencies,
+                        including Semantics, StaticTyping, TypePreservation,
+                        TypeDefaults, TypePredicates and Invariants/Extra,
+                        are always generated
   --dummy-rule          with no signature given, write a working starter
                         instead of a commented stub: a signature with one rule,
                         its semantics, and regression proofs covering every
@@ -131,6 +133,7 @@ PROFILE_INDEXED_OPS="${PROFILE_INDEXED_OPS:-3}"
 MINI="${MINI:-no}"
 MINI_RULES="${MINI_RULES:-}"
 HYGIENE_CI="${HYGIENE_CI:-no}"
+CPC_INVARIANTS="${CPC_INVARIANTS:-yes}"
 FORMAT="${FORMAT:-Eunoia}"
 THEOREMS="${THEOREMS:-all}"
 DUMMY_RULE="${DUMMY_RULE:-no}"
@@ -179,6 +182,8 @@ while [ $# -gt 0 ]; do
     --format-name=*) FORMAT="${1#*=}"; shift ;;
     --hygiene-ci) HYGIENE_CI=yes; shift ;;
     --no-hygiene-ci) HYGIENE_CI=no; shift ;;
+    --cpc-invariants) CPC_INVARIANTS=yes; shift ;;
+    --no-cpc-invariants) CPC_INVARIANTS=no; shift ;;
     --parser) PROFILE_PARSER=yes; shift ;;
     --no-parser) PROFILE_PARSER=no; shift ;;
     --spec) SPEC_DIR="${2:?--spec requires a value}"; shift 2 ;;
@@ -226,6 +231,10 @@ fi
 case "${PROFILE_INDEXED_OPS}" in
   0|1|2|3) ;;
   *) echo "error: --indexed-ops must be 0, 1, 2 or 3 (eoc's ladder stops at 3)." >&2; exit 2 ;;
+esac
+case "${CPC_INVARIANTS}" in
+  yes|no) ;;
+  *) echo 'error: CPC_INVARIANTS must be yes or no.' >&2; exit 2 ;;
 esac
 
 # --theorems is `all`, `none`, or a comma-separated subset of the four names.
@@ -301,7 +310,7 @@ rel() {
 # The digest of the SMT-LIB semantics Logos is verified against, so a generated
 # checker can tell whether the one it was given is that file unmodified. If it
 # is, results Logos proves about SMT-LIB itself are candidates to reuse.
-LOGOS_SMT_DIGEST="691e8cf9ba5e254b1ab600ab3e88d392"
+LOGOS_SMT_DIGEST="64b8b9bb111b25f4d0ff8b65715a3aa4"
 
 # Where a generated checker points for the documentation that is not its own.
 # Anything that describes checkers in general -- the anatomy, the design
@@ -352,7 +361,11 @@ fi
 # toolchain version and a lowercased identifier, so none of them contains a
 # character sed would read as part of the replacement.
 render() {
-  local template="${templates_dir}/$1" out="$2"
+  local source="$1" out="$2"
+  if [ "${CPC_INVARIANTS}" = yes ] && [ -f "${templates_dir}/cpc/${source#pkg/}" ]; then
+    source="cpc/${source#pkg/}"
+  fi
+  local template="${templates_dir}/${source}"
   [ -f "${template}" ] || { echo "error: template ${template} is missing." >&2; exit 1; }
   mkdir -p "$(dirname "${out}")"
   sed -e "s|@CHECKER@|${CHECKER}|g" \
@@ -364,6 +377,8 @@ render() {
       -e "s|@MINI_RULES@|${MINI_RULES}|g" \
       -e "s|@EUDAIMONIA@|${EUDAIMONIA}|g" \
       -e "s|@TOOLCHAIN@|${TOOLCHAIN}|g" \
+      -e "s|@CPC_INVARIANTS@|${CPC_INVARIANTS}|g" \
+      -e "s|@MINI_ENABLED@|${MINI}|g" \
       "${template}" > "${out}"
 }
 
@@ -484,6 +499,9 @@ if [ "${MINI}" = "yes" ]; then
     "# proofs against something that builds in seconds. See ${MINI_CALC}.lean." \
     "[[lean_lib]]" \
     "name = \"${MINI_CALC}\"" \
+    "roots = []" \
+    "globs = [\"${MINI_CALC}\", \"${MINI_CALC}.${CHECKER}\", \"${MINI_CALC}.${CHECKER}Term\", \"${MINI_CALC}.${CHECKER}TermOrder\", \"${MINI_CALC}.SmtEval\", \"${MINI_CALC}.SmtSyntax\", \"${MINI_CALC}.SmtTyping\", \"${MINI_CALC}.SmtTranslate\", \"${MINI_CALC}.TranslationChecks\"]" \
+    "allowImportAll = true" \
     "")"
   MINI_TARGET=", \"${MINI_CALC}\""
 else
@@ -506,6 +524,8 @@ t = t.replace(anchor, 'defaultTargets = ["%s"%s, ' % (fmt, target))
 p.write_text(t)
 PYLAKE
 render lean-toolchain.in  "${DEST}/lean-toolchain"
+mkdir -p "${DEST}/licenses"
+cp "${templates_dir}/licenses/lean-smt-AUTHORS" "${templates_dir}/licenses/lean-smt-LICENSE" "${DEST}/licenses/"
 render Main.lean.in       "${DEST}/Main.lean"
 render Root.lean.in       "${DEST}/${CALCULUS}.lean"
 render README.md.in       "${DEST}/README.md"
@@ -524,9 +544,15 @@ render README.md.in       "${DEST}/README.md"
 render eunoia/Root.lean.in    "${DEST}/${FORMAT}.lean"
 render eunoia/Sexp.lean.in    "${DEST}/${FORMAT}/Sexp.lean"
 render eunoia/Parser.lean.in  "${DEST}/${FORMAT}/Parser.lean"
+render eunoia/Parser/Core.lean.in "${DEST}/${FORMAT}/Parser/Core.lean"
+render eunoia/Parser/Datatypes.lean.in "${DEST}/${FORMAT}/Parser/Datatypes.lean"
 
 render pkg/SmtEval.lean.in        "${DEST}/${CALCULUS}/SmtEval.lean"
 render pkg/Term.lean.in           "${DEST}/${CALCULUS}/${CHECKER}Term.lean"
+render pkg/TermOrder.lean.in      "${DEST}/${CALCULUS}/${CHECKER}TermOrder.lean"
+for module in SmtReal SmtSyntax SmtTyping SmtTranslate TranslationChecks; do
+  render "pkg/${module}.lean.in" "${DEST}/${CALCULUS}/${module}.lean"
+done
 render pkg/SmtModelDefs.lean.in   "${DEST}/${CALCULUS}/SmtModelDefs.lean"
 render pkg/SmtValueOrder.lean.in  "${DEST}/${CALCULUS}/SmtValueOrder.lean"
 render pkg/SmtModel.lean.in       "${DEST}/${CALCULUS}/SmtModel.lean"
@@ -539,6 +565,14 @@ render pkg/ApiCorrect.lean.in     "${DEST}/${CALCULUS}/ApiCorrect.lean"
 render pkg/Diagnostics.lean.in    "${DEST}/${CALCULUS}/Diagnostics.lean"
 
 render pkg/Proofs/Assumptions.lean.in  "${DEST}/${CALCULUS}/Proofs/Assumptions.lean"
+for module in StaticTyping ModelEval Semantics Common; do
+  render "pkg/Proofs/${module}.lean.in" "${DEST}/${CALCULUS}/Proofs/${module}.lean"
+done
+if [ "${CPC_INVARIANTS}" = yes ]; then
+  for module in CheckerState StabilitySupport Invariants/Stability RuleSupport/Contract; do
+    render "pkg/Proofs/${module}.lean.in" "${DEST}/${CALCULUS}/Proofs/${module}.lean"
+  done
+fi
 render pkg/Proofs/CheckerCore.lean.in  "${DEST}/${CALCULUS}/Proofs/CheckerCore.lean"
 render pkg/Proofs/RuleLemmas.lean.in   "${DEST}/${CALCULUS}/Proofs/RuleLemmas.lean"
 render pkg/Proofs/Checker.lean.in      "${DEST}/${CALCULUS}/Proofs/Checker.lean"
@@ -547,9 +581,8 @@ render pkg/Proofs/Checker.lean.in      "${DEST}/${CALCULUS}/Proofs/Checker.lean"
 # checker may not owe them -- a calculus whose translation is total needs no
 # translation bridge, and one over Booleans alone owes little canonicity.
 #
-# Each is a leaf, importing none of the others. That is deliberate: this package
-# builds with warnings as errors, so a `sorry` in one would otherwise stop the
-# rest from building and they could not be worked on independently.
+# Optional front-end statements remain independent of the checker proof seed.
+# Open obligations compile with warnings and are reported by proof hygiene.
 render pkg/Proofs/Invariants/Extra.lean.in \
        "${DEST}/${CALCULUS}/Proofs/Invariants/Extra.lean"
 # Ported from Logos and proven: measured there to be byte-identical across two
@@ -594,12 +627,22 @@ if [ "${MINI}" = "yes" ]; then
   for spec in \
     "pkg/SmtEval.lean.in:SmtEval.lean" \
     "pkg/Term.lean.in:${CHECKER}Term.lean" \
+    "pkg/TermOrder.lean.in:${CHECKER}TermOrder.lean" \
+    "pkg/SmtReal.lean.in:SmtReal.lean" \
+    "pkg/SmtSyntax.lean.in:SmtSyntax.lean" \
+    "pkg/SmtTyping.lean.in:SmtTyping.lean" \
+    "pkg/SmtTranslate.lean.in:SmtTranslate.lean" \
+    "pkg/TranslationChecks.lean.in:TranslationChecks.lean" \
     "pkg/SmtModelDefs.lean.in:SmtModelDefs.lean" \
     "pkg/SmtValueOrder.lean.in:SmtValueOrder.lean" \
     "pkg/SmtModel.lean.in:SmtModel.lean" \
     "pkg/Spec.lean.in:Spec.lean" \
     "pkg/Checker.lean.in:${CHECKER}.lean" \
     "pkg/Proofs/Assumptions.lean.in:Proofs/Assumptions.lean" \
+    "pkg/Proofs/StaticTyping.lean.in:Proofs/StaticTyping.lean" \
+    "pkg/Proofs/ModelEval.lean.in:Proofs/ModelEval.lean" \
+    "pkg/Proofs/Semantics.lean.in:Proofs/Semantics.lean" \
+    "pkg/Proofs/Common.lean.in:Proofs/Common.lean" \
     "pkg/Proofs/CheckerCore.lean.in:Proofs/CheckerCore.lean" \
     "pkg/Proofs/RuleLemmas.lean.in:Proofs/RuleLemmas.lean" \
     "pkg/Proofs/Checker.lean.in:Proofs/Checker.lean" \
@@ -612,16 +655,13 @@ if [ "${MINI}" = "yes" ]; then
     "pkg/Proofs/Rules/README.md.in:Proofs/Rules/README.md" ; do
     src="${spec%%:*}"; dst="${spec#*:}"
     mkdir -p "$(dirname "${DEST}/${MINI_CALC}/${dst}")"
-    sed -e "s|@CHECKER@|${CHECKER}|g" \
-        -e "s|@CALCULUS@|${MINI_CALC}|g" \
-        -e "s|@EXE@|${EXE}|g" \
-        -e "s|@CALCLOWER@|${CALCLOWER}|g" \
-        -e "s|@MINI@|${MINI_CALC}|g" \
-        -e "s|@FORMAT@|${FORMAT}|g" \
-        -e "s|@EUDAIMONIA@|${EUDAIMONIA}|g" \
-        -e "s|@TOOLCHAIN@|${TOOLCHAIN}|g" \
-        "${templates_dir}/${src}" > "${DEST}/${MINI_CALC}/${dst}"
+    ( CALCULUS="${MINI_CALC}"; render "${src}" "${DEST}/${MINI_CALC}/${dst}" )
   done
+  if [ "${CPC_INVARIANTS}" = yes ]; then
+    for module in CheckerState StabilitySupport Invariants/Stability RuleSupport/Contract; do
+      ( CALCULUS="${MINI_CALC}"; render "pkg/Proofs/${module}.lean.in" "${DEST}/${MINI_CALC}/Proofs/${module}.lean" )
+    done
+  fi
   echo "    ${MINI_CALC}/ (rules: ${MINI_RULES:-none chosen yet})"
 fi
 
@@ -630,13 +670,33 @@ render_exe install/get-eo-compiler.sh.in  "${DEST}/install/get-eo-compiler.sh"
 render_exe install/install-sig.sh.in      "${DEST}/install/install-${CALCLOWER}.sh"
 
 render_exe scripts/build.sh.in                "${DEST}/scripts/build.sh"
+render_exe scripts/setup.sh.in                "${DEST}/scripts/setup.sh"
+render_exe scripts/prepare-verification.sh.in "${DEST}/scripts/prepare-verification.sh"
+render verification/lakefile.toml.in          "${DEST}/verification/lakefile.toml"
+render lean-toolchain.in                     "${DEST}/verification/lean-toolchain"
+if [ ! -f "${DEST}/${CALCULUS}/ModelWf.lean" ]; then
+  sed -i.bak "s/, \"${CALCULUS}.ModelWf\"//g" "${DEST}/verification/lakefile.toml"
+  rm -f "${DEST}/verification/lakefile.toml.bak"
+fi
+if [ "${MINI}" = yes ]; then
+  cat >> "${DEST}/verification/lakefile.toml" <<EOF
+
+[[lean_lib]]
+name = "${MINI_CALC}Verification"
+roots = []
+globs = ["${MINI_CALC}.SmtReal", "${MINI_CALC}.SmtModelDefs", "${MINI_CALC}.SmtValueOrder", "${MINI_CALC}.SmtModel", "${MINI_CALC}.Spec", "${MINI_CALC}.ModelWf", "${MINI_CALC}.Proofs.+"]
+allowImportAll = true
+EOF
+fi
 render_exe scripts/check-proof-hygiene.sh.in  "${DEST}/scripts/check-proof-hygiene.sh"
 render_exe scripts/run-ci.sh.in               "${DEST}/scripts/run-ci.sh"
 # Whether an unproven rule can land silently. Off by default because a freshly
 # generated checker has one `sorry` per rule of the signature, so a project that
 # starts with hundreds of stubs would start red.
 if [ "${HYGIENE_CI}" = "yes" ]; then
-  sed -i.bak -e 's|^CI_GROUPS=(build regress ethos regeneration)|CI_GROUPS=(build regress ethos hygiene regeneration)|' \
+  sed -i.bak \
+    -e 's|CI_GROUPS=(build modules regress ethos regeneration)|CI_GROUPS=(build modules regress ethos hygiene regeneration)|' \
+    -e 's|CI_GROUPS=(build modules regeneration)|CI_GROUPS=(build modules hygiene regeneration)|' \
     "${DEST}/scripts/run-ci.sh"
   rm -f "${DEST}/scripts/run-ci.sh.bak"
 fi
@@ -658,6 +718,7 @@ if [ "${DUMMY_RULE}" = "yes" ] && [ -z "${SIGNATURE}" ] && [ -z "${SEMANTICS}" ]
   # every verdict. The point is that a new calculus begins from something that
   # compiles and runs, so the first thing to do is change a working checker
   # rather than fill in blanks.
+  SMT_SEMANTICS="${SMT_SEMANTICS:-${tool_root}/examples/hello/smt.eos}"
   render starter/signature.eo.in   "${DEST}/install/defs/${CALCULUS}.eo"
   render starter/semantics.eos.in  "${DEST}/install/defs/${CALCULUS}.eos"
   echo "    $(rel "${DEST}/install/defs/${CALCULUS}.eo")  (starter, one rule)"
@@ -754,13 +815,16 @@ cat <<DONE
 ==> Done.
 
   cd $(rel "${DEST}")
-  scripts/build.sh                    # the stubs build as they stand
+  scripts/setup.sh                   # compiler, signature installation, build
+  test/regress/run.sh
 
-To replace the stubs with the calculus compiled from install/defs:
+To prepare the optional verification environment and build the soundness scaffold:
 
-  install/get-eo-compiler.sh          # once: build the Eunoia compiler
-  install/install-${CALCLOWER}.sh
-${MINI_HINT}  scripts/build.sh
+  scripts/setup.sh --proofs
+
+Checker invariants initialized from CPC: ${CPC_INVARIANTS}.
+Rule proofs and semantic bridge obligations still need to be discharged.
+${MINI_HINT}
 
 See its README.md, docs/development.md and install/README.md.
 DONE

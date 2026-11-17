@@ -1,23 +1,5 @@
 module
 
--- **FINISHED.** Compiles as it stands, and you will not need to edit it. It
--- contains or depends on a `sorry`, so it is not proven — that is a statement
--- about what is still open elsewhere, not a defect here.
---
--- **What `@EXE@` printing `correct` means**, stated about the text of a proof
--- file rather than about anything internal.
---
--- This file proves nothing about the calculus. It only carries
--- `correct___eo_is_refutation` (`Proofs/Checker.lean`) across the two stages of
--- `Api.check_proof`, so that the theorem the user discharges there is the
--- theorem the executable reports. Fill that one in and this becomes true with
--- no change here.
---
--- Deliberately outside the library root: it depends on `Proofs/Checker.lean`
--- and so on every per-rule proof, which is far too expensive to build as part
--- of the default target. Ask for it by name.
---
--- In Logos: `Cpc/ApiCorrect.lean`.
 public import @CALCULUS@.ApiChecks
 import all @CALCULUS@.ApiChecks
 public import @CALCULUS@.Proofs.Checker
@@ -25,37 +7,70 @@ import all @CALCULUS@.Proofs.Checker
 
 public section
 
-namespace Eo
+/-!
+# Soundness of the `logos` executable
+
+`correct___eo_is_refutation` (`Cpc/Proofs/Checker.lean`) is stated about an
+assumption list `F`, a `CCmdList`, and two side conditions.  The theorems below
+restate it about what the executable actually runs:
+`Eo.check_proof` (`Cpc/Api.lean`), which takes the text of a proof file to
+the word `logos` prints for it.
+
+* `correct___verdict` is about the verdict of a parsed proof.
+* `correct___check_proof` is about the file's text: if `logos` prints
+  `correct` for it, the assumptions the parser read out of it are unsatisfiable.
+
+Reading the theorem as a statement about a proof file therefore requires only
+one thing beyond it: that `Cpc/Parser.lean` read the intended assumptions out of
+the file.  That is what stays unverified -- the s-expression reader and parser
+have no correctness proof, and `logos` does not compare a proof's assumptions
+against an original input problem (`include` and `reference` commands are
+ignored).  `Cpc/Native/Correct.lean` states the same theorem for the experimental
+Lean-native front end (`MainNative.lean`), where what takes the place of the
+parser is the shape of the script.
+-/
+
+open Eo
+open SmtEval
+open Smtm
 
 /--
-Soundness of the executable: if the parser reads `assums` out of `input`, and
-`@EXE@` reports `correct` for `input`, then the conjunction of those assumptions
-is unsatisfiable.
+Soundness of the verdict `Main.lean` computes: `correct` for a parsed proof means
+the conjunction of its assumptions is unsatisfiable.
 
-Read it as: `correct` on the terminal means *the formulas this file `assume`s,
-as the parser read them, cannot all hold at once*.
+Each of the three checks `verdict` runs discharges one hypothesis of
+`correct___eo_is_refutation`, with no proof obligation left to the caller:
 
-What is deliberately not claimed: the parser is unverified and nothing compares
-`assums` against an original input problem, so this speaks about the assumptions
-as parsed and not about what the file was meant to say.
+* `check_translatableAssumptions assums` gives
+  `TranslatableAssumptionList (assumption_arglist assums)`,
+* `check_cmdListTranslationOk cmds` gives `CmdListTranslationOk cmds`,
+* `check_refutation assums cmds` gives
+  `eo_is_refutation (assumption_arglist assums) cmds`.
 
-The proof is the two steps of `check_proof` and nothing else -- `ApiChecks.lean`
-turns each check into the component of `correct___eo_is_refutation` it stands
-for, and that theorem does the rest.
+`assumption_term assums` is `argListAssumes (assumption_arglist assums)`
+by definition, so the conclusion is the one the theorem gives, with no step in
+between.
+-/
+theorem correct___verdict (assums : List Term) (cmds : CCmdList)
+    (h : verdict assums cmds = Verdict.correct) :
+    eo_satisfiability (assumption_term assums) false := by
+  obtain ⟨hRefutation, hAssums, hCmds⟩ := checks_of_verdict_correct assums cmds h
+  exact correct___eo_is_refutation (assumption_arglist assums) cmds
+    (translatableAssumptionList_of_check assums hAssums)
+    (cmdListTranslationOk_of_check cmds hCmds)
+    (eo_is_refutation_of_check assums cmds hRefutation)
+
+/--
+Soundness of the `logos` executable, stated about the proof file it reads.
+
+If the parser reads the assumptions `assums` (and the commands `cmds`) out of
+`input`, and `logos` prints `correct` for `input`, then the conjunction of those
+assumptions is unsatisfiable.
 -/
 theorem correct___check_proof (input : String) (assums : List Term) (cmds : CCmdList)
     (hParse : parseProof input = Except.ok (assums, cmds))
     (hCorrect : check_proof input = Except.ok Verdict.correct) :
     eo_satisfiability (assumption_term assums) false := by
-  have hRefutation : eo_is_refutation (assumption_arglist assums) cmds :=
-    refutation_of_check assums cmds (check_refutation_of_correct hParse hCorrect)
-  -- `assumption_term assums` is `argListAssumes (assumption_arglist assums)` by
-  -- definition, so the theorem's conclusion is this one with no step between.
-  exact correct___eo_is_refutation (assumption_arglist assums) cmds
-    (translatableAssumptionList_of_check assums
-      (check_translatableAssumptions_of_correct hParse hCorrect))
-    (cmdListTranslationOk_of_check cmds
-      (check_cmdListTranslationOk_of_correct hParse hCorrect))
-    hRefutation
-
-end Eo
+  apply correct___verdict assums cmds
+  rw [check_proof_of_parse input assums cmds hParse] at hCorrect
+  exact Except.ok.inj hCorrect

@@ -31,8 +31,8 @@ cross-check.
 The signature it all compiles is install/defs/@CALCULUS@.eo; run
 install/install-@CALCLOWER@.sh for that.
 
-The Eunoia compiler is developed on the ethosEoc3 branch of cvc5/ethos and
-released on main, which is what this pin follows.
+The compiler revision matches the Logos reference baseline. --tip follows
+Ethos main by default; --branch selects another branch for experiments.
 
 Which commit of that branch gets built is DEV_MODE in this script. Pinned, it
 is the hardcoded ETHOS_VERSION, and what the compiler emits changes only when
@@ -42,9 +42,8 @@ cost of a build that cannot be reproduced later. --tip and --pinned override
 DEV_MODE for one run, and --branch says which branch --tip follows.
 
 DEV_MODE is 0: this checker is pinned. Note that the commit and
-install/defs/smt.eos are pinned together -- that file is a snapshot of the
-pinned commit's semantics, and the format is still changing, so a snapshot
-generally does not parse against a different commit. See install/README.md.
+install/defs/smt.eos must stay compatible. The stock snapshot is maintained in
+Logos, independently of the compiler fixture. See install/README.md.
 
 Options:
   --deps-dir DIR       where to put everything (default: install/deps)
@@ -53,9 +52,7 @@ Options:
   --keep-tmp           keep the downloaded archive instead of deleting it
   --tip                build the head of ETHOS_BRANCH, resolved now
   --branch NAME        which branch --tip follows (default: main). The
-                       compiler is developed on ethosEoc3 and released on
-                       main, so ethosEoc3 is what to name to see a format
-                       change before it is released
+                       use another branch when testing compiler changes
   --pinned             build the recorded commit instead
   -h, --help           show this message
 
@@ -65,52 +62,22 @@ wget or curl.
 USAGE
 }
 
-# ---------------------------------------------------------------------------
-# Which Ethos to build.
-#
-# The Eunoia compiler is developed on the `ethosEoc3` branch of cvc5/ethos and
-# reaches `main` as squashed releases. `main` is what this pin follows, and
-# until 2026-09-11 it could not be: its tools/eoc/driver.py was missing two
-# options this template is built on,
-#
-#   --calc-name      what the generated Lean calls the calculus, which is how
-#                    the calculus name becomes the user's to choose rather than
-#                    being derived from the signature's file name
-#   --smt-semantics  the SMT-LIB semantics the calculus is read against, which
-#                    is the third of the three files a specification is
-#
-# and building from it would have cost exactly the two things that make this a
-# template. Both landed in the 0.2.4 release, and `tools/eoc/*.py` and
-# `plugins/` are now identical on the two branches -- the branch carries ten
-# CPC driver scripts under tools/eoc/cpc/ that nothing here calls, and no
-# compiler difference at all. Whichever commit is chosen, the options are
-# checked below rather than assumed.
-#
-# There are two ways to choose one, and which is in force is DEV_MODE:
-#
-#   pinned (DEV_MODE=0)  build ETHOS_VERSION. What the compiler emits then
-#                        changes only when someone edits that line.
-#   tip    (DEV_MODE=1)  resolve the head of ETHOS_BRANCH at run time and build
-#                        that. Tracks the compiler as it is developed, at the
-#                        cost of two runs a week apart not building the same
-#                        thing.
-#
-# A generated checker is pinned. Following the tip is available with --tip for
-# a single run, but it is not the default: a checker built against a moving
-# compiler cannot be regenerated identically later, and the Eunoia semantics
-# format is still changing under it.
+# The compiler selected by Logos at cf18742973861b3718d04c5f25775448098ff474.
+# Pinned builds are reproducible. --tip resolves a branch to a concrete commit
+# and records it, but the next tip build may resolve to a different commit.
+# The driver interface is checked before building.
+
 DEV_MODE=0
 
 ETHOS_BRANCH="main"
 
-# The commit built when DEV_MODE=0: the 0.2.4 release on main, 2026-09-11.
+# The compiler used by Logos at cf18742973861b3718d04c5f25775448098ff474.
 #
 # This is not an arbitrary choice of pin. install/defs/smt.eos is a snapshot of
-# tools/eoc/semantics/smt.eos *from this commit*, and the two move together --
-# the semantics format changes, so a snapshot taken at one commit will not
-# generally parse against another. scripts/bump-eoc.sh in the Eudaimonia
-# repository advances both at once.
-ETHOS_VERSION="8dc85c4db8d6cc612f02dc3bb627331732605eff"
+# Logos's install/defs/smt.eos, tested with this compiler. The semantics format
+# can change, so moving the pin requires reviewing compatibility and running
+# the generator suite. bump-eoc.sh preserves both Logos semantics snapshots.
+ETHOS_VERSION="947c5cdb4d847aa05cf1fce8f4cb8386bcf99d72"
 # ---------------------------------------------------------------------------
 
 # The driver options the pin has to provide. See the note above.
@@ -215,8 +182,8 @@ if [ "${DEV_MODE}" = "1" ]; then
   ##  different compilers, and a checker generated now cannot be          ##
   ##  regenerated identically later.                                      ##
   ##                                                                      ##
-  ##  install/defs/smt.eos is a snapshot of the *pinned* commit's         ##
-  ##  semantics, and the format is still changing -- so the install may   ##
+  ##  install/defs/smt.eos is a Logos snapshot tested with the pin.      ##
+  ##  The format can change, so a newer compiler may reject it.          ##
   ##  reject it against a newer compiler. If it does, that is this, not   ##
   ##  a fault in the signature. See install/README.md.                    ##
   ##                                                                      ##
@@ -339,9 +306,9 @@ if [ "${DEV_MODE}" = "1" ]; then
 
       cp deps/ethos/tools/eoc/semantics/smt.eos defs/smt.eos
 
-    Both, not one. The commit and the snapshot are pinned together: the
-    semantics format is still changing, so a snapshot taken at one commit will
-    not generally parse against another.
+    Review both semantics files for compatibility. The stock snapshots are
+    maintained in Logos; copying a compiler fixture replaces that baseline.
+    Build the verification modules and run regression tests after an update.
 
     Until then, @CALCULUS@ cannot be regenerated identically from its
     signature, so do not treat a regeneration as reproducible.

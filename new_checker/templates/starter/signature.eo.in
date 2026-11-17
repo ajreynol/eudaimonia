@@ -19,6 +19,9 @@
 ; Not required by the checker -- only by rules. This one needs it.
 (declare-const not (-> Bool Bool))
 
+; Deliberately has no SMT translation; exercises the incomplete verdict.
+(declare-const opaque Bool)
+
 ; Implication. Not used by the rule below, and not required by the checker
 ; either -- it is here because compiling a *subset* of the rules
 ; (`install-@CALCLOWER@.sh --rules ...`) runs a trimming stage that expects the

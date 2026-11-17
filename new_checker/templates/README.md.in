@@ -18,7 +18,7 @@ project links to it rather than carrying a copy that goes stale.
 | | |
 | --- | --- |
 | [Anatomy of a generated checker](@EUDAIMONIA@/blob/main/docs/generated-checker.md) | what every file is, which are yours to edit, and **where to start reading**. The map of this project |
-| [The Logos experience report](@EUDAIMONIA@/blob/main/docs/logos-experience-report.md) | every `sorry` this checker contains and **what the same obligation cost Logos**, a verified checker for a 591-rule calculus. Read it before starting any of them |
+| [The Logos experience report](@EUDAIMONIA@/blob/main/docs/logos-experience-report.md) | every `sorry` this checker contains and **what the same obligation cost Logos**, the reference CPC checker. Read it before starting any of them |
 | [Limitations](@EUDAIMONIA@/blob/main/docs/limitations.md) | what is not done, and why |
 
 **In this project:**
@@ -31,157 +31,52 @@ project links to it rather than carrying a copy that goes stale.
 
 ## Layout
 
-Everything below is *this* project. It builds standalone: it owns the compiler
-that regenerates it and needs nothing from the generator. The only thing it
-keeps from Eudaimonia is the documentation linked above, which goes on evolving
-there.
+| path | purpose |
+| --- | --- |
+| `lakefile.toml`, `Main.lean` | runtime project and executable |
+| `@FORMAT@/` | shared s-expression parser and datatype elaboration |
+| `@CALCULUS@/@CHECKER@{,Term,TermOrder}.lean` | generated checker, terms and term order |
+| `@CALCULUS@/Smt{Eval,Syntax,Typing,Translate}.lean` | static semantics used by the checker |
+| `@CALCULUS@/TranslationChecks.lean` | executable side conditions; strengthen per rule as needed |
+| `@CALCULUS@/Api.lean`, `Diagnostics.lean` | proof checking and failure reporting |
+| `verification/` | separate Lake project supplying Mathlib for semantic models and proofs |
+| `@CALCULUS@/Smt{Real,ModelDefs,ValueOrder,Model}.lean`, `Spec.lean` | generated model semantics |
+| `@CALCULUS@/Proofs/` | seeded checker proofs, semantic bridges, and one proof per rule |
+| `install/defs/`, `install/deps/` | specification and downloaded compiler |
+| `scripts/`, `test/regress/` | setup, builds, CI, proof hygiene and regression tests |
 
-### The calculus
-
-`@CALCULUS@.lean` is the library root; the modules are in `@CALCULUS@/`.
-
-| module | | what it is |
-| ------ | - | ---------- |
-| `SmtEval.lean` | G | the primitives the embedding is evaluated over |
-| `@CHECKER@Term.lean` | G | the term datatype of the calculus |
-| `SmtModelDefs.lean` | G | what the model semantics is built from |
-| `SmtValueOrder.lean` | G | the order on values |
-| `SmtModel.lean` | G | the model semantics of SMT-LIB |
-| `Spec.lean` | G | @CALCULUS@ ↔ SMT-LIB, and satisfiability |
-| `@CHECKER@.lean` | G | the core checker |
-| `Parser.lean` | G | the operator table for this signature |
-| `Proofs/RuleLemmas.lean` | G | the dispatcher over the rules |
-| `Api.lean` | P | what the executable does with a file — parse, then the three checks |
-| `ApiChecks.lean` | P | each check is the theorem component it stands for. Proven |
-| `ApiCorrect.lean` | F | soundness, about the text of a file, derived from `Proofs/Checker.lean` |
-| `Diagnostics.lean` | P | where a rejected proof broke |
-| `Proofs/Assumptions.lean` | P | the side conditions, and deciding them. Strengthen per rule as proofs need it |
-| `Proofs/Checker.lean` | **O**\* | the soundness theorem. **Not calculus-specific** — see below |
-| `ModelWf.lean` | P | what a well-formed model gives you. **Proven** against the generated `model_wf` — change `smt.eos` and it becomes yours |
-| `Proofs/TypePredicates.lean` | P | type inhabitation and value canonicity, ported from Logos |
-| `Proofs/TypeDefaults.lean` | P | an inhabited well-formed type has a typed canonical default, ported from Logos |
-| `Proofs/Invariants/Extra.lean` | P | **the calculus-specific seam. Start here.** What your rules need of the proof state beyond well-typed, translatable and locally true. `True` if they need nothing |
-| `Proofs/TypePreservation.lean` | **O** | a term the semantics types has a well-formed type |
-| `Proofs/TranslationTypePreservation.lean` | **O** | the type of a translated term is the translation of its type. **The one that cannot be inherited** |
-| `Proofs/NonVacuity.lean` | **O** | a well-formed model exists — without it soundness is vacuous |
-| `Proofs/Canonicity.lean` | P | evaluating a literal gives a value in normal form |
-| `Proofs/RuleSupport/Support.lean` | **S** | what every rule statement is written against. A stub: it compiles, but its obligations cannot be proven until you replace them |
-| `Proofs/CheckerCore.lean` | **O** | correctness of the core, independent of the rules |
-| `Proofs/Rules/` | G+**O** | one file per rule: statement generated, **proof yours** |
-
-**Everything here compiles**, before anything is proven. `warningAsError` is
-deliberately not set, so a `sorry` is a warning rather than a build failure.
-
-| | compiles? | `sorry` of its own? | you edit it? |
-| --- | --- | --- | --- |
-| **G** generated | yes | no | never — the next install overwrites it |
-| **P** proven | yes | no | never |
-| **F** finished | yes | no, but it depends on one | never |
-| **O** open | yes | **yes** | **yes** — that `sorry` is the work |
-| **S** stub | yes | no | **yes** — it compiles, but what it says is a placeholder |
-
-**S** is the odd one, and there is exactly one of it. `Proofs/RuleSupport/Support.lean`
-has no `sorry` — it is all definitions — so it looks finished and is not. Its
-two obligations are deliberately **unprovable**, which is what lets every rule
-file compile while keeping a rule impossible to close except with `sorry`.
-Defining them as `True` instead would let a checker report every rule proven
-having proven nothing.
-
-`ApiCorrect.lean` is the case worth understanding. It states soundness about the
-text of a proof file and derives it from `Proofs/Checker.lean`. It compiles, has
-no `sorry` of its own, and you will not edit it — but it is not proven, because
-what it rests on is not.
-
-So a red build never means "there is work left"; it means something is broken.
-`scripts/rule-status.sh` and `scripts/run-ci.sh hygiene` report the work.
-
-### The front-end theorems
-
-The **[Logos experience report](@EUDAIMONIA@/blob/main/docs/logos-experience-report.md)**
-goes through every `sorry` this checker contains and what the same obligation
-cost Logos, a verified checker for a 591-rule calculus. Read it before starting
-any of them. It lives in the Eudaimonia repository, since it describes Logos
-rather than this calculus.
-
-
-`ModelWf.lean` and the four under `Proofs/` are what the rule proofs stand on.
-Each is a **leaf** — none imports another — so a `sorry` in one does not stop
-the rest from building, and they can be worked on in any order.
-
-Only `TranslationTypePreservation` is irreducibly yours: it is about
-`__eo_to_smt` for *your* operators, generated from *your* `.eos`, so no upstream
-work can discharge it. The others could in principle arrive proven — **but only
-while the SMT-LIB semantics is the stock one.** Supply your own `smt.eos`,
-change what a type is or what makes a model well-formed, and they become yours
-regardless of what upstream ships. `ModelWf.lean` shows both sides of this: it
-is proven here, and its proofs are exactly what a change to `model_wf` would
-break.
-
-The `logos-smt` entry of `install/defs/profile.conf` records whether that
-semantics is still the stock one, and so whether anything proven against it can
-be trusted.
-
-`--theorems` at generation time selects which of the four are written;
-`Proofs/Invariants/Extra.lean` and `Proofs/TypePreservation.lean` are always
-there.
-
-**F\*** — `Proofs/Checker.lean` is marked apart because it is not yours to write
-and not yet copied in either. In Logos the corresponding file is byte-identical
-between a 591-rule package and a 5-rule one that differ in signature *and* in
-which invariants their rules need; it names no rule and no operator. It is a
-proof about a stack machine, not about a calculus. It should arrive complete,
-and does not only because upstream still maintains it per package. So it carries
-a `sorry` today, but **it is not where the calculus-specific work is** — that is
-`Proofs/Invariants/Extra.lean`.
-
-`Proofs/Rules/` is the one file set that is both: a rule's statement is
-generated with `sorry` for its proof, the proof goes in that same file, and a
-reinstall **preserves** it.
-
-`@CHECKER@.lean` and `@CHECKER@Term.lean` are named after the *checker* rather
-than the calculus, because that is what they are — the core checking machinery
-and the term datatype it runs on.
-
-### Everything else
-
-Everything here is **F** — copied in complete, working, and not yours to write.
-
-| path | what it is |
-| ---- | ---------- |
-| `@FORMAT@.lean`, `@FORMAT@/` | reading the input proof format: an s-expression reader and a table-driven parser, independent of the calculus. `@CALCULUS@/Parser.lean` is the operator table that plugs into it |
-| `@MINI@.lean`, `@MINI@/` | the reduced package, if this project has one: the same signature with a handful of rules and no parser, so proofs about the checker build in seconds |
-| `install/defs/@CALCULUS@.eo` | the Eunoia signature |
-| `install/defs/@CALCULUS@.eos` | what its symbols mean |
-| `install/defs/smt.eos` | the SMT-LIB semantics that is written against |
-| `install/defs/profile.conf` | high-level facts about the calculus |
-| `install/get-eo-compiler.sh` | fetch and build ethos-eoc, and ethos itself |
-| `install/install-@CALCLOWER@.sh` | compile the signature into `@CALCULUS@/` |
-| `install/README.md` | what regeneration overwrites, and what it keeps |
-| `scripts/` | `build.sh`, `build-rules.sh`, `rule-status.sh`, `check-proof-hygiene.sh`, `check-with-ethos.sh`, `run-ci.sh` |
-| `docs/` | `calculus.md`, `development.md` |
-| `test/regress/` | proofs, expected verdicts, and a runner |
-| `Main.lean` | the executable: read a proof, report a verdict |
-| `lakefile.toml`, `lean-toolchain` | the package and its pinned Lean version |
+Installing a signature overwrites generated modules and `Proofs/RuleLemmas.lean`.
+Existing rule files and hand-written modules, including the seeded invariants
+and contract, are preserved. The invariant option determines initial contents.
 
 ## Getting started
 
-You need **Lean** (via [elan](https://github.com/leanprover/elan), which
-installs the toolchain `lean-toolchain` pins), a **C++17 compiler and cmake**,
-the **GMP development headers** (`libgmp-dev` on Debian and Ubuntu, `gmp` on
-Homebrew), plus **python3, git, tar** and either **curl** or **wget**. The first
-script below checks for them and names what is missing.
-
-Linux and macOS are both supported; on Windows, use WSL.
+After supplying the specification in `install/defs/`, run:
 
 ```bash
-install/get-eo-compiler.sh       # once: build the Eunoia compiler
-install/install-@CALCLOWER@.sh   # signature -> Lean
-scripts/build.sh                 # check the result
+scripts/setup.sh
+test/regress/run.sh
 ```
 
-Then [`docs/development.md`](docs/development.md) for the working loop, and
-[Anatomy of a generated checker](@EUDAIMONIA@/blob/main/docs/generated-checker.md)
-for what every file is and where to start reading.
+The setup command builds the compiler once, installs the signature, and builds
+the executable. It can be rerun. For the optional verification environment:
+
+```bash
+scripts/setup.sh --proofs
+scripts/build.sh @CALCULUS@.Proofs.Checker
+```
+
+The runtime needs no Mathlib; `verification/` pins Mathlib for semantic models
+and proofs. Setup downloads only the Mathlib caches those imports require.
+
+CPC invariant seeding: **@CPC_INVARIANTS@**. When enabled, `CheckerState`,
+`CheckerCore`, `Checker`, `RuleSupport/Contract` and `Invariants/Stability` start
+from Logos. Edit these files as needed; signature installation preserves them.
+Rules, the two semantic bridges in `Proofs/Semantics`, and the closedness bridge
+in `Proofs/StabilitySupport` remain obligations to discharge.
+
+When seeding is disabled, `CheckerCore` and `RuleSupport/Support` are custom
+contract stubs. Define the invariants and obligations before proving rules.
 
 ## The contract @CALCULUS@ must meet
 
@@ -254,33 +149,7 @@ After a build the executable can be run directly, without Lake:
 
 ## Status
 
-After `install/install-@CALCLOWER@.sh`, this is a **working checker**: it parses
-the Eunoia proof format, runs the calculus, and reports one of three verdicts.
-`test/regress/run.sh` exercises all of them and `scripts/run-ci.sh` passes.
-
-Two axes, reported separately on purpose:
-
-**What the checks find** — the verdict. `@CALCULUS@/Proofs/Assumptions.lean` is
-real, not a stub: a term is translatable when the semantics gives it a type. So
-`correct`, `incorrect` and `incomplete` all mean what they say, and
-`incomplete` is reachable for the right reason — a proof mentioning something
-outside the formalization.
-
-**How far the proof has got** — everything else.
-`@CALCULUS@/Proofs/Checker.lean` holds `correct___eo_is_refutation` and it is a
-`sorry`; each rule under `@CALCULUS@/Proofs/Rules/` is a `sorry`; and the two
-files they are stated against —
-`@CALCULUS@/Proofs/RuleSupport/Support.lean` and
-`@CALCULUS@/Proofs/CheckerCore.lean` — are **stubs**, whose obligations are
-deliberately impossible to prove until you replace them.
-
-So a verdict of `correct` today says *the checks passed*, not *this has been
-proven*. `@CALCULUS@/ApiCorrect.lean` is already wired to the theorem, so
-discharging it is what closes the gap — no other file changes. Watch
-`scripts/rule-status.sh` and `scripts/run-ci.sh hygiene` for that, not the
-verdict.
-
-[Limitations](@EUDAIMONIA@/blob/main/docs/limitations.md) says what is not done
-and why, and the
-[Logos experience report](@EUDAIMONIA@/blob/main/docs/logos-experience-report.md)
-what each of those `sorry`s cost a checker that finished them.
+This checker runs after signature installation. Its soundness still depends on
+all rule proofs and semantic bridge obligations. `scripts/check-proof-hygiene.sh`
+reports remaining `sorry` declarations, and `scripts/rule-status.sh` reports rule
+progress. A successful build establishes that the scaffold compiles.

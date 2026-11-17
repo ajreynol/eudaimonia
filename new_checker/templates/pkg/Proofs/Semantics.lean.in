@@ -1,0 +1,26 @@
+module
+
+-- **OPEN.** The two semantic bridges needed by the seeded checker proofs.
+-- Prove these for your translation and model; installing a signature keeps
+-- this file. Neither obligation asserts that any proof rule is sound.
+public import @CALCULUS@.Spec
+import all @CALCULUS@.Spec
+public import @CALCULUS@.@CHECKER@
+import all @CALCULUS@.@CHECKER@
+
+public section
+
+open Eo Smtm
+
+theorem eo_to_smt_non_none_and_typeof_bool_implies_smt_bool
+    (t : Term) (s : SmtTerm) (_hs : __eo_to_smt t = s)
+    (_hNonNone : __smtx_typeof s ≠ SmtType.None)
+    (_hTy : __eo_typeof t = Term.Bool) :
+    __smtx_typeof s = SmtType.Bool := by
+  sorry
+
+theorem smt_model_eval_bool_is_boolean
+    (M : SmtModel) (_hM : model_wf M) (t : SmtTerm)
+    (_hTy : __smtx_typeof t = SmtType.Bool) :
+    ∃ b : Bool, __smtx_model_eval M t = SmtValue.Boolean b := by
+  sorry

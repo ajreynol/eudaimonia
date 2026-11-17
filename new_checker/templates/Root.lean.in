@@ -12,14 +12,8 @@ public import @CALCULUS@.@CHECKER@
 import all @CALCULUS@.@CHECKER@
 public import @CALCULUS@.SmtEval
 import all @CALCULUS@.SmtEval
-public import @CALCULUS@.SmtModel
-import all @CALCULUS@.SmtModel
-public import @CALCULUS@.Spec
-import all @CALCULUS@.Spec
 public import @CALCULUS@.Api
 import all @CALCULUS@.Api
-public import @CALCULUS@.ApiChecks
-import all @CALCULUS@.ApiChecks
 public import @CALCULUS@.Diagnostics
 import all @CALCULUS@.Diagnostics
 
