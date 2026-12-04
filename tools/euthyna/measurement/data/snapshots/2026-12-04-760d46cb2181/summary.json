@@ -1,0 +1,408 @@
+{
+  "snapshot": "2026-12-04-760d46cb2181",
+  "meta": {
+    "logos_root": "logos",
+    "logos_commit": "760d46cb218136182c8d2ff3f75b7e1c8d8d5407",
+    "logos_dirty": false,
+    "logos_commit_date": "2026-12-04T10:01:57-06:00",
+    "upstream_manifest_commit": "760d46cb218136182c8d2ff3f75b7e1c8d8d5407",
+    "started": "2026-12-04T16:56:28Z",
+    "ended": "2026-12-04T16:56:57Z",
+    "build_measures": false
+  },
+  "checks": {
+    "rule-status": "pass",
+    "core-rule-status": "pass",
+    "rule-loc": "pass",
+    "rule-partition": "pass",
+    "loc-summary": "pass",
+    "proof-hygiene": "pass",
+    "proof-modularity": "pass",
+    "rule-style": "pass",
+    "checker-soundness": "skipped"
+  },
+  "status": {
+    "all": {
+      "Proven": 630,
+      "Unproven": 0,
+      "OutOfScope": 0,
+      "Total": 630
+    },
+    "core": {
+      "Proven": 164,
+      "Unproven": 0,
+      "OutOfScope": 0,
+      "Total": 164
+    }
+  },
+  "layers": {
+    "pieces": {
+      "1": {
+        "title": "Definition of eo_satisfiability  [Cpc.Spec + dependencies]",
+        "files": 10,
+        "lines": 2820
+      },
+      "2": {
+        "title": "Proof checker  [Cpc.Logos + dependencies]",
+        "files": 4,
+        "lines": 9232
+      },
+      "3": {
+        "title": "Proof parser  [Cpc.Parser + dependencies, excluding (2)]",
+        "files": 5,
+        "lines": 3452,
+        "parser_generic": 1380,
+        "parser_generated": 2072
+      },
+      "4": {
+        "title": "Central proof of correctness of the checker",
+        "files": 905,
+        "lines": 709777
+      }
+    },
+    "buckets": {
+      "a": {
+        "title": "smt-model-eval type preservation",
+        "files": 27,
+        "lines": 20286
+      },
+      "b": {
+        "title": "canonicity theorem",
+        "files": 3,
+        "lines": 1099
+      },
+      "c": {
+        "title": "translation type preservation",
+        "files": 13,
+        "lines": 24131
+      },
+      "d": {
+        "title": "non-vacuity  (standalone; not imported by the top-level theorem)",
+        "files": 1,
+        "lines": 90
+      },
+      "e": {
+        "title": "closedness/evaluation invariance",
+        "files": 6,
+        "lines": 8424
+      },
+      "f": {
+        "title": "proofs of proof rule correctness",
+        "files": 850,
+        "lines": 650910
+      },
+      "g": {
+        "title": "top-level checker correctness",
+        "files": 5,
+        "lines": 4837
+      }
+    }
+  },
+  "rules": {
+    "count": 630,
+    "proof_loc": {
+      "n": 630,
+      "min": 9780,
+      "p25": 10921,
+      "median": 17365,
+      "p75": 23000,
+      "max": 125946,
+      "mean": 22735.1,
+      "total": 14323094
+    },
+    "eo_prog_loc": {
+      "n": 630,
+      "min": 244,
+      "p25": 248,
+      "median": 281,
+      "p75": 419,
+      "max": 1629,
+      "mean": 433.6,
+      "total": 273188
+    },
+    "proof_files": {
+      "n": 630,
+      "min": 9,
+      "p25": 11,
+      "median": 12,
+      "p75": 16,
+      "max": 87,
+      "mean": 16.3,
+      "total": 10259
+    },
+    "floor": {
+      "lines": 9780,
+      "rule": "And_intro",
+      "share_of_median_reach": 0.5632
+    },
+    "surplus": {
+      "total": 8161694,
+      "median": 7585,
+      "max": 116166,
+      "top_decile_share": 0.4893,
+      "zero_surplus_rules": 1,
+      "heaviest": [
+        {
+          "rule": "Bv_extract_mult_leading_bit",
+          "surplus": 116166
+        },
+        {
+          "rule": "Bv_mult_slt_mult_2",
+          "surplus": 109269
+        },
+        {
+          "rule": "Bv_mult_slt_mult_1",
+          "surplus": 109269
+        },
+        {
+          "rule": "String_reduction",
+          "surplus": 106174
+        },
+        {
+          "rule": "Bv_bitblast_step",
+          "surplus": 105343
+        },
+        {
+          "rule": "Evaluate",
+          "surplus": 104009
+        },
+        {
+          "rule": "Quant_dt_split",
+          "surplus": 103568
+        },
+        {
+          "rule": "Quant_var_elim_eq",
+          "surplus": 97275
+        },
+        {
+          "rule": "Str_replace_all_find",
+          "surplus": 80780
+        },
+        {
+          "rule": "Str_replace_all_find_pre",
+          "surplus": 80654
+        },
+        {
+          "rule": "Str_contains_strip_from_int_post",
+          "surplus": 80273
+        },
+        {
+          "rule": "Str_contains_strip_from_int_pre",
+          "surplus": 80120
+        },
+        {
+          "rule": "Str_indexof_strip_char_pre",
+          "surplus": 79252
+        },
+        {
+          "rule": "Seq_eval_op",
+          "surplus": 71799
+        },
+        {
+          "rule": "Str_ctn_multiset_subset",
+          "surplus": 70025
+        }
+      ]
+    },
+    "proof_per_prog_line": {
+      "median": 48.5,
+      "min": 8.9,
+      "max": 294.3
+    },
+    "leverage": {
+      "summed_reach": 14323094,
+      "rule_layer_lines": 650910,
+      "factor": 22.0,
+      "marginal_lines_per_rule": 1033.2
+    }
+  },
+  "partition": {
+    "count": 630,
+    "proof_loc": {
+      "n": 630,
+      "min": 18,
+      "p25": 161,
+      "median": 307,
+      "p75": 542,
+      "max": 56190,
+      "mean": 1028.8,
+      "total": 648160
+    },
+    "rule_loc": {
+      "n": 630,
+      "min": 1,
+      "p25": 4,
+      "median": 6,
+      "p75": 8,
+      "max": 761,
+      "mean": 12.0,
+      "total": 7539
+    },
+    "correlation": {
+      "raw": 0.489,
+      "log_log": 0.559
+    },
+    "top_decile_share": 0.7005,
+    "ratio": {
+      "min": 0.45,
+      "median": 56.4,
+      "max": 1600.0,
+      "spread": 3520.0
+    },
+    "heaviest": [
+      {
+        "rule": "Bv_bitblast_step",
+        "rule_loc": 294,
+        "proof_loc": 56190,
+        "ratio": 191.12
+      },
+      {
+        "rule": "Instantiate",
+        "rule_loc": 44,
+        "proof_loc": 47060,
+        "ratio": 1069.55
+      },
+      {
+        "rule": "Str_in_re_consume",
+        "rule_loc": 153,
+        "proof_loc": 42960,
+        "ratio": 280.78
+      },
+      {
+        "rule": "String_reduction",
+        "rule_loc": 196,
+        "proof_loc": 38094,
+        "ratio": 194.36
+      },
+      {
+        "rule": "Cong",
+        "rule_loc": 20,
+        "proof_loc": 28149,
+        "ratio": 1407.45
+      },
+      {
+        "rule": "Evaluate",
+        "rule_loc": 333,
+        "proof_loc": 25731,
+        "ratio": 77.27
+      },
+      {
+        "rule": "Aci_norm",
+        "rule_loc": 79,
+        "proof_loc": 22801,
+        "ratio": 288.62
+      },
+      {
+        "rule": "Seq_eval_op",
+        "rule_loc": 84,
+        "proof_loc": 9176,
+        "ratio": 109.24
+      }
+    ],
+    "short_and_hard": [
+      {
+        "rule": "Arrays_ext",
+        "rule_loc": 5,
+        "proof_loc": 8000,
+        "ratio": 1600.0
+      },
+      {
+        "rule": "Arrays_read_over_write_1",
+        "rule_loc": 3,
+        "proof_loc": 4425,
+        "ratio": 1475.0
+      },
+      {
+        "rule": "Cong",
+        "rule_loc": 20,
+        "proof_loc": 28149,
+        "ratio": 1407.45
+      },
+      {
+        "rule": "Instantiate",
+        "rule_loc": 44,
+        "proof_loc": 47060,
+        "ratio": 1069.55
+      },
+      {
+        "rule": "Sets_choose_singleton",
+        "rule_loc": 3,
+        "proof_loc": 2858,
+        "ratio": 952.67
+      },
+      {
+        "rule": "Arith_string_pred_entail",
+        "rule_loc": 8,
+        "proof_loc": 4607,
+        "ratio": 575.88
+      },
+      {
+        "rule": "Bv_extract_concat_1",
+        "rule_loc": 10,
+        "proof_loc": 5042,
+        "ratio": 504.2
+      },
+      {
+        "rule": "Bv_sign_extend_eq_const_1",
+        "rule_loc": 14,
+        "proof_loc": 6898,
+        "ratio": 492.71
+      }
+    ],
+    "large_and_easy": [
+      {
+        "rule": "Chain_resolution",
+        "rule_loc": 44,
+        "proof_loc": 20,
+        "ratio": 0.45
+      },
+      {
+        "rule": "Chain_m_resolution",
+        "rule_loc": 34,
+        "proof_loc": 20,
+        "ratio": 0.59
+      },
+      {
+        "rule": "Bv_and_concat_pullup3",
+        "rule_loc": 18,
+        "proof_loc": 19,
+        "ratio": 1.06
+      },
+      {
+        "rule": "Bv_or_concat_pullup3",
+        "rule_loc": 18,
+        "proof_loc": 19,
+        "ratio": 1.06
+      },
+      {
+        "rule": "Bv_xor_concat_pullup3",
+        "rule_loc": 18,
+        "proof_loc": 19,
+        "ratio": 1.06
+      },
+      {
+        "rule": "Bv_and_concat_pullup2",
+        "rule_loc": 16,
+        "proof_loc": 19,
+        "ratio": 1.19
+      },
+      {
+        "rule": "Bv_or_concat_pullup2",
+        "rule_loc": 16,
+        "proof_loc": 19,
+        "ratio": 1.19
+      },
+      {
+        "rule": "Bv_xor_concat_pullup2",
+        "rule_loc": 16,
+        "proof_loc": 19,
+        "ratio": 1.19
+      }
+    ],
+    "reconciles": {
+      "partitioned": 648160,
+      "rule_layer_lines": 650910,
+      "unattributed": 2750
+    }
+  }
+}

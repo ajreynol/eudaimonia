@@ -1,0 +1,1 @@
+Proof hygiene check passed (973 Lean source files checked).

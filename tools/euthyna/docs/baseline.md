@@ -278,7 +278,7 @@ Three things to carry into the next iteration.
    remaining step is to separate a rule file's own lines from the support it
    happens to claim first — see [measures.md](measures.md#gaps).
 
-## The baseline has been re-measured once, and it held
+## The baseline has been re-measured twice, and it held
 
 `2026-09-02-7ff136bb6174` measures Logos five commits later, through the same
 scripts — `euthyna sync` reports **no script content changed** across those
@@ -303,3 +303,65 @@ most useful thing this second snapshot produced:
 
 So the headline number is unchanged: 91.7% of the proof is rule correctness,
 and 8.3% is what a second calculus plausibly inherits.
+
+### Three months on: `2026-12-04-760d46cb2181`
+
+The second re-measurement is of Logos `760d46cb`, 71 commits after `7ff136bb`
+and the first snapshot taken from a **clean** tree, so its commit alone
+reproduces the measured source. This time the ruler moved as well as the
+proof: `euthyna sync` updated eleven vendored scripts and added six. Three of
+the changes bear on numbers here, and none of them is the cause of a headline
+moving:
+
+- `cpc-rule-loc.py` now counts `Cpc/LogosTermOrder.lean` — new in this window —
+  as part of the checker's executable rule implementations, so it can move
+  `rule_loc` for rules that reach the term order;
+- `check-proof-hygiene.sh` now also fails on proof by native evaluation
+  (`native_decide`, `decide +native`, `bv_decide`, `ofReduceBool`). Logos
+  removed its last uses in `baa7fde5` (#514), and the stricter check passes
+  over 973 files;
+- `check-proof-modularity.sh` adds `StaticTyping.lean` and `ModelEval.lean` to
+  the files `Cpc` and `CpcMini` must share — eight now, all still shared — and
+  checks that the declared checker layer is present before reading it. The
+  operator dependency it reports is still `Cpc: and`, `CpcMini: and`.
+
+| | 2026-09-02 | 2026-12-04 | |
+| --- | ---: | ---: | --- |
+| rules, all proven | 591 | 630 | +41, −2 |
+| (1) semantics | 2,680 | 2,820 | 6 files → 10 |
+| (2) checker | 8,572 | 9,232 | + `LogosTermOrder` |
+| (3) parser | 2,657 | 3,452 | `Logos.Parser` split into `Core` + `Datatypes` |
+| (4) proof | 691,928 | 709,777 | +2.6% |
+| (f) rule correctness | 634,322 | 650,910 | 91.7% → 91.7% |
+| floor (`And_intro`) | 9,493 | 9,780 | |
+| surplus, median | 5,906 | 7,585 | |
+| leverage | 19.9x | 22.0x | |
+| proof per line of rule, median (partitioned) | 58.0x | 56.4x | |
+| top-decile share (partitioned) | 70.0% | 70.0% | |
+| rule size vs proof size, r (log-log) | 0.49 (0.561) | 0.489 (0.559) | |
+
+Rules arrived, two left (`Bv_zero_extend_eq_const_1`/`_2`, Logos #536), and
+the shape did not change. The 41 new rules — mostly string rewrites, Logos #506
+and #545 — were appended to the coreness order and claim 13,050 lines between
+them, a median rule's worth each; the largest partitioned share among them
+is 773 lines (`Str_replace_substr_idx`). The bucket
+shares are identical to a tenth of a percent, the partitioned concentration is
+identical, and the correlation between a rule's size and its proof's is the
+same weak one. **91.7% of the proof is still rule correctness.**
+
+What reach shows and the partition does not: the floor rose 287 lines and the
+median surplus by 1,679, because support every rule reaches grew — the semantic
+layer was split into typing, translation and syntax modules, and the
+`Cpc.Proofs` type-preservation and closedness buckets grew with it. Leverage
+rose from 19.9x to 22.0x for the same reason. Two of the reach-heaviest ten are
+new to that list, `Str_replace_all_find` and its `_pre` variant, displacing
+`Seq_eval_op` and `Str_in_re_consume`.
+
+Of the 589 rules present in both snapshots, 143 changed partitioned share, by
++3,784 lines net. The largest single movement is an artefact of the order
+rather than of either proof: about 5.4 thousand lines of shared support
+moved from `Dt_collapse_selector` (position 172) to `Dt_inst` (171), which now
+reaches it first. That is the partition doing what [partition.md](partition.md)
+says it does — the first rule to touch a shared file carries it — and the
+clearest example yet of why a single rule's share is not its authorship.
+

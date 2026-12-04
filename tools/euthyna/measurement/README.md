@@ -19,7 +19,7 @@ Everything else here is Euthyna's:
 | `euthyna` | measurement harness and command dispatch |
 | `euthyna_lean.py` | the shared primitives — Lean-aware line count, module import graph, definition call graph, and the bucket attribution that identifies the rule-proof layer |
 | `rule-order.py` | seeds, checks and updates `rule-order.txt`, the append-only coreness order |
-| `rule-order.txt` | that order: 591 rules, most core first. The partition is a function of it |
+| `rule-order.txt` | that order: 630 rules, most core first. The partition is a function of it |
 | `rule-partition.py` | the partitioned per-rule proof and rule sizes, reconciled against the layer or the run fails |
 | `derive.py` | the metrics over everything's output: floor, surplus, concentration, leverage, price, and the partition's own statistics |
 | [`data/`](data/README.md) | saved measurements and their provenance |

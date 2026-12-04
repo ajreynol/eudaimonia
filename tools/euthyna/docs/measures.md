@@ -29,22 +29,31 @@ why a full run is fifteen seconds rather than two hours.
 ### Snapshotted but not run
 
 `measurement/upstream/` holds the **whole** of Logos's `scripts/` directory — all
-seventeen files — not just the nine the catalogue names. Which scripts measure
-a proof is a judgement that will change as Euthyna asks better questions; which
-scripts existed at a Logos commit is a fact, and the fact is the thing worth
-keeping. Widening the catalogue later should not require going back through
+twenty-three files as of Logos `760d46cb` — not just the nine the catalogue
+names. Which scripts measure a proof is a judgement that will change as
+Euthyna asks better questions; which scripts existed at a Logos commit is a
+fact, and the fact is the thing worth keeping. Widening the catalogue later should not require going back through
 history to find what a script looked like.
 
-The eight not in the catalogue: `build.sh`, `build-cpc-rule.sh`,
-`build-all-cpc-rules.sh`, `clean-build.sh`, `lean-toolchain-env.sh` and
-`run-ci.sh` drive builds and CI; `bump-eoc-version.py` moves a compiler pin.
-None of them measures a proof.
+The fourteen not in the catalogue: `build.sh`, `build-cpc-rule.sh`,
+`build-all-cpc-rules.sh`, `clean-build.sh`, `lean-toolchain-env.sh`,
+`cache-mathlib.sh`, `ci-cache-prune.sh`, `cpc-proofs-plan.py`,
+`cpc-proofs-archive.sh`, `cpc-proofs-publish.sh` and `run-ci.sh` drive builds,
+caches and CI; `bump-eoc-version.py` moves a compiler pin. None of them
+measures a proof.
 
 `check-parser-tables.py` is the near miss: it checks a generated parser table
 against the signature it came from. That is a real consistency measure, and it
 is about *generation*, not about proof. If Euthyna later asks what the
 signature-to-artifact seam costs, it belongs in the catalogue; today it would be
 a number with no question attached.
+
+`check-checker-boundary.py`, new at `760d46cb`, is the other: it walks the
+executable's imports and fails if the checker reaches a semantic module
+(`Spec`, `SmtModel`, `Proofs`, ...), and can optionally build with those
+modules absent. That is a statement about the *boundary* between the trusted
+checker and the proof about it — close to what `proof-modularity` asks, and a
+candidate for the catalogue in its source-only form.
 
 ## The partition, and the two axes
 
@@ -91,7 +100,7 @@ good place to look at what the fixed cost consists of.
 
 The part of a rule's proof reach that is about *that rule*. This is the number
 a generality argument has to move: the floor is paid once for the whole
-development, the surplus is paid 591 times. Reported as median, total, and the
+development, the surplus is paid once per rule — 630 times at `760d46cb`. Reported as median, total, and the
 fifteen heaviest rules.
 
 Still reach-based, so still not authorship: a rule's surplus includes support
@@ -110,7 +119,7 @@ tell them apart.
 `sum of all proof_loc` divided by the size of the rule-proof bucket `(f)`.
 
 Per-rule reach double-counts everything shared, so this ratio is how many
-times the average line of the rule layer is reached across the 591 rules. It
+times the average line of the rule layer is reached across all the rules. It
 reads two ways at once, and both are worth having: high leverage means the
 shared support is doing a great deal of work, and it means a change to that
 support is felt everywhere.

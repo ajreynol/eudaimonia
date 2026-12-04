@@ -12,21 +12,6 @@ configure_lean_toolchain() {
   logos_configure_lean_toolchain
 }
 
-# Examples that Logos accepts as CPC derivations but whose terms fall outside the
-# SMT-LIB fragment that Cpc/SmtModel.lean defines, so that the side conditions of
-# correct___eo_is_refutation cannot be discharged for them. The `logos`
-# executable reports `incomplete` and exits 2 for these; see the Correctness
-# section of README.md.
-#
-#   test/regress/sexp/test-declare-sort.cpc  declares a sort of arity 1, and the
-#   specification has no counterpart for a sort constructor applied to a sort.
-incomplete_example() {
-  case "$1" in
-    test/regress/sexp/test-declare-sort.cpc) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
 # Run every example in a directory through a checker executable, requiring its
 # final nonempty output line and its exit status to match what is expected.
 run_examples() {
@@ -47,10 +32,6 @@ run_examples() {
 
     want="${expected}"
     want_status=0
-    if incomplete_example "${example}"; then
-      want="incomplete"
-      want_status=2
-    fi
 
     set +e
     output="$(lake exe "${exe}" "${example}" 2>&1)"
@@ -79,9 +60,15 @@ run_proof_hygiene() {
 # Modularity invariants of the checker layer: that the two packages share one
 # Checker.lean, that it names no rule and no operator, and that the layer
 # depends on `and` alone. Textual, so it needs no toolchain and no build.
-# See docs/modularity.md.
+#
+# The rule layer's one structural invariant rides along here, for the same
+# reason: a rule file importing another rule file makes the two a unit, and
+# check-rule-style.sh is textual and just as cheap.
 run_proof_modularity() {
   bash scripts/check-proof-modularity.sh
+  python3 scripts/check-checker-boundary.py
+  echo
+  bash scripts/check-rule-style.sh
 }
 
 # The generated packages against the signature they came from, which this
@@ -89,6 +76,9 @@ run_proof_modularity() {
 # pass "skip" to pass silently where the compiler has not been set up, which is
 # what running every group locally wants.
 run_regeneration() {
+  echo "Checking the synchronization scripts..."
+  python3 -B -m unittest discover -s test/install -v
+
   if [ ! -f install/deps/eoc-env.sh ]; then
     if [ "${1:-}" = "skip" ]; then
       echo "Skipping the regeneration check: install/deps/eoc-env.sh is not"
@@ -102,7 +92,7 @@ run_regeneration() {
   fi
 
   echo "Checking that Cpc and CpcMini are what install/defs/Cpc.cached.eo compiles to..."
-  if bash install/install-cpc.sh --cached --check; then
+  if bash install/install-cpc.sh --all --cached --check; then
     return 0
   fi
   cat >&2 <<MSG
@@ -114,12 +104,12 @@ recorded.
 
 Regenerate both packages from the cached signature with
 
-  install/install-cpc.sh --cached
+  install/install-cpc.sh --all --cached
 
 or, if the signature has moved on and the packages should follow it, compile
 that one instead, which records it as it goes:
 
-  install/install-cpc.sh <cvc5>/proofs/eo/cpc/Cpc.eo
+  install/install-cpc.sh --all <cvc5>/proofs/eo/cpc/Cpc.eo
 MSG
   exit 1
 }
@@ -129,7 +119,7 @@ run_regressions() {
   python3 scripts/check-parser-tables.py
 
   echo "Checking parser tests..."
-  lake build Logos.Parser Cpc.Parser
+  lake build Logos.Parser Cpc.Parser Cpc.SmtTranslate
   lake env lean test/Parser.lean
   lake env lean test/CpcParser.lean
 
@@ -149,29 +139,33 @@ run_regressions() {
   run_examples logos test/regress/sexp '*.cpc' correct
 }
 
+# The whole proof of CPC: every rule, then Cpc.Proofs.Checker, Cpc.ApiCorrect and
+# the rest of the verification library. Cold, this is about five hours on a CI
+# runner (four cores, 16 GB), and needs that memory: the rules are built three
+# Lean processes at a time (CPC_PROOFS_JOBS, default 3), except for the
+# heaviest modules, which are built alone. Lake keeps what it built, so a second
+# run rebuilds only what changed.
+#
+# With CPC_PROOFS_BUDGET (minutes), this exits 3 when time is up before the
+# build is complete, and a rerun continues. CI builds it this way when little
+# is left to build; from scratch, it builds the rules in several jobs side by
+# side instead (.github/workflows/cpc-proofs.yml).
+#
+# scripts/check-checker-soundness.sh, which typechecks Checker.lean and
+# ApiCorrect.lean with the rules stubbed, is not needed here: both are built in
+# full.
 run_cpc_proofs() {
-  local targets=(
-    Cpc.Spec
-    Cpc.ApiChecks
-    Cpc.Proofs.Rules.Refl
-    Cpc.Proofs.Rules.Contra
-    Cpc.Proofs.Rules.Trans
-    Cpc.Proofs.TypePreservation.Nonvacuity
+  local args=(
+    --with-checker
+    --batch-size "${CPC_PROOFS_BATCH:-50}"
+    --jobs "${CPC_PROOFS_JOBS:-3}"
   )
+  if [ -n "${CPC_PROOFS_BUDGET:-}" ]; then
+    args+=(--budget "${CPC_PROOFS_BUDGET}")
+  fi
 
-  echo "Compiling representative Cpc proof targets..."
-  lake build "${targets[@]}"
-
-  # Cpc.Proofs.Checker and Cpc.ApiCorrect are excluded below because they need
-  # all 591 rule files. This typechecks both with the rule bridge stubbed, so
-  # the soundness theorem is not left entirely unchecked by CI.
-  echo
-  bash scripts/check-checker-soundness.sh Cpc
-
-  # Expensive and not currently used in CI checks:
-  # Cpc.Proofs.Rules.Chain_resolution
-  # Cpc.Proofs.Checker
-  # Cpc.ApiCorrect  (correctness of the executable; imports Cpc.Proofs.Checker)
+  echo "Building the whole CPC proof: every rule, then the checker's soundness theorem..."
+  bash scripts/build-all-cpc-rules.sh "${args[@]}"
 }
 
 run_cpcmini() {
@@ -181,7 +175,7 @@ run_cpcmini() {
   )
 
   echo "Compiling the CpcMini proofs..."
-  lake build "${targets[@]}"
+  lake -d verification build "${targets[@]}"
 }
 
 group="${1:-all}"
@@ -197,6 +191,10 @@ case "${group}" in
   cpcmini)
     configure_lean_toolchain
     run_cpcmini
+    ;;
+  checker-boundary)
+    configure_lean_toolchain
+    python3 scripts/check-checker-boundary.py --build
     ;;
   proof-hygiene)
     run_proof_hygiene
@@ -215,9 +213,10 @@ case "${group}" in
     run_regressions
     run_cpc_proofs
     run_cpcmini
+    python3 scripts/check-checker-boundary.py --build
     ;;
   *)
-    echo "Usage: $0 [all|regressions|cpc-proofs|cpcmini|proof-hygiene|proof-modularity|regeneration]" >&2
+    echo "Usage: $0 [all|regressions|cpc-proofs|cpcmini|checker-boundary|proof-hygiene|proof-modularity|regeneration]" >&2
     exit 2
     ;;
 esac

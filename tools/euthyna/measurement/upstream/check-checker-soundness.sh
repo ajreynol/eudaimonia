@@ -2,12 +2,13 @@
 #
 # Typecheck the soundness proof without building the rules.
 #
-# Cpc.Proofs.Checker and Cpc.ApiCorrect are not built by CI: they import
-# Proofs/RuleLemmas.lean, which imports all 591 rule files, and that build takes
-# over two hours.  So the two files carrying the soundness theorem and its
-# restatement about file text are, on their own, unverified by CI.
+# Cpc.Proofs.Checker and Cpc.ApiCorrect import Proofs/RuleLemmas.lean, which
+# imports every rule file, and building them takes hours from scratch.  CI does
+# build them in full (the cpc-proofs jobs); this is the quick check, for working
+# on the two files carrying the soundness theorem and its restatement about file
+# text without building every rule first.
 #
-# This closes that gap.  Proofs/RuleLemmas.lean contributes exactly two theorems
+# Proofs/RuleLemmas.lean contributes exactly two theorems
 # to Checker.lean -- the bridge from what a rule proves to what the checker
 # needs.  Stub those two with `sorry` and everything else in both files
 # elaborates against the already-built Proofs/CheckerCore, in about a second.
@@ -31,6 +32,8 @@ PKG="${1:-Cpc}"
 RULE_LEMMAS="${PKG}/Proofs/RuleLemmas.lean"
 CHECKER="${PKG}/Proofs/Checker.lean"
 API_CORRECT="${PKG}/ApiCorrect.lean"
+# Downstream tools import this; it builds on Checker.lean the same way.
+PROVEN_FROM_EMPTY="${PKG}/Proofs/ProvenFromEmpty.lean"
 
 for f in "${RULE_LEMMAS}" "${CHECKER}"; do
   [ -f "${f}" ] || { echo "error: ${f} not found." >&2; exit 1; }
@@ -68,6 +71,10 @@ emit_scratch() {
       echo "public import ${PKG}.ApiChecks"
       echo "import all ${PKG}.ApiChecks"
     fi
+    if [ -f "${PROVEN_FROM_EMPTY}" ]; then
+      echo "public import ${PKG}.Proofs.TypePreservation.Nonvacuity"
+      echo "import all ${PKG}.Proofs.TypePreservation.Nonvacuity"
+    fi
     echo
     echo "public section"
     echo
@@ -88,12 +95,30 @@ emit_scratch() {
       echo
       body_of "${API_CORRECT}"
     fi
+    if [ -f "${PROVEN_FROM_EMPTY}" ]; then
+      echo
+      body_of "${PROVEN_FROM_EMPTY}"
+    fi
     if [ "${canary}" = "canary" ]; then
       echo
       echo "theorem __soundness_check_canary : False := by exact __no_such_lemma__"
     fi
+    if [ "${canary}" = "axioms" ]; then
+      echo
+      for thm in ${AXIOM_THEOREMS}; do
+        echo "#print axioms ${thm}"
+      done
+    fi
   } > "${scratch}"
 }
+
+# The soundness theorems whose axioms are checked, and the axioms they may use:
+# Lean's three standard axioms, and `sorryAx` for the two stubs above (the real
+# rule proofs are kept free of `sorry` by check-proof-hygiene.sh).  Anything
+# else -- `Lean.ofReduceBool` from `native_decide` in particular -- would put
+# the compiler in the trusted base of the theorem.
+AXIOM_THEOREMS="correct___eo_is_refutation correct___logos_check_proof"
+ALLOWED_AXIOMS="propext Classical.choice Quot.sound sorryAx"
 
 # The stubs have to be the two real signatures; an empty or truncated extraction
 # would make everything below them fail in confusing ways, or -- worse -- pass.
@@ -111,13 +136,25 @@ source "${script_dir}/lean-toolchain-env.sh"
 logos_configure_lean_toolchain
 
 echo "Building ${PKG}.Proofs.CheckerCore (the soundness proof is checked against it)..."
-lake build "${PKG}.Proofs.CheckerCore" >/dev/null
+lake -d verification build "${PKG}.Proofs.CheckerCore" >/dev/null
+if [ -f "${PROVEN_FROM_EMPTY}" ]; then
+  lake -d verification build "${PKG}.Proofs.TypePreservation.Nonvacuity" >/dev/null
+fi
 
 run_lean() {
-  lake env lean "${scratch}" 2>&1 | grep -v "declaration uses \`sorry\`" || true
+  # Lake supplies per-module artifact paths across the two projects. A plain
+  # `lake env lean` search stops at the first Cpc namespace directory.
+  #
+  # The scratch file is in no library, so it does not get the settings the
+  # lakefile gives the modules it was assembled from, and any output is a failure
+  # here. Pass the lakefile's list, so Mathlib's linters stay off in both places.
+  local weak_args
+  mapfile -t weak_args < <(grep -o '"-Dweak\.[^"]*"' verification/lakefile.toml | tr -d '"')
+  lake -d verification lean "${scratch}" -- "${weak_args[@]}" 2>&1 \
+    | grep -v "declaration uses \`sorry\`" || true
 }
 
-echo "Typechecking ${CHECKER}$([ -f "${API_CORRECT}" ] && echo " and ${API_CORRECT}") with the rule bridge stubbed..."
+echo "Typechecking ${CHECKER}$([ -f "${API_CORRECT}" ] && echo ", ${API_CORRECT}")$([ -f "${PROVEN_FROM_EMPTY}" ] && echo ", ${PROVEN_FROM_EMPTY}") with the rule bridge stubbed..."
 out="$(run_lean)"
 if [ -n "${out}" ]; then
   echo "${out}" >&2
@@ -125,6 +162,41 @@ if [ -n "${out}" ]; then
   echo "error: the soundness proof does not typecheck." >&2
   exit 1
 fi
+
+echo "Checking the axioms of the soundness theorems..."
+emit_scratch axioms
+present_theorems=""
+for thm in ${AXIOM_THEOREMS}; do
+  if grep -q "^theorem ${thm}\b" "${scratch}"; then
+    present_theorems="${present_theorems} ${thm}"
+  fi
+done
+AXIOM_THEOREMS="${present_theorems}"
+[ -n "${AXIOM_THEOREMS}" ] \
+  || { echo "error: none of the soundness theorems were found in the scratch module." >&2; exit 1; }
+emit_scratch axioms
+out="$(run_lean)"
+for thm in ${AXIOM_THEOREMS}; do
+  grep -q "'[A-Za-z.]*${thm}' depends on axioms" <<< "${out}" \
+    || { echo "${out}" >&2; echo "error: no axioms report for ${thm}." >&2; exit 1; }
+done
+used="$(tr '\n' ' ' <<< "${out}" | grep -o 'depends on axioms: \[[^]]*\]' \
+  | sed 's/.*\[//; s/\]//' | tr ',' '\n' | tr -d ' ' | sort -u)"
+bad=""
+for ax in ${used}; do
+  case " ${ALLOWED_AXIOMS} " in
+    *" ${ax} "*) ;;
+    *) bad="${bad} ${ax}" ;;
+  esac
+done
+if [ -n "${bad}" ]; then
+  echo "${out}" >&2
+  echo >&2
+  echo "error: the soundness theorems depend on disallowed axioms:${bad}" >&2
+  echo "Lean.ofReduceBool/ofReduceNat come from native_decide, decide +native or bv_decide." >&2
+  exit 1
+fi
+echo "Axioms used:" ${used}
 
 # A check that cannot fail is not a check: confirm the harness actually
 # elaborates the file by appending a declaration that must be rejected.

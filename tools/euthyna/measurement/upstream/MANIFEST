@@ -10,24 +10,30 @@
 # re-copies from a Logos checkout and rewrites this file.
 
 origin  https://github.com/ajreynol/logos.git
-commit  7ff136bb6174f28a66bf3fd940573cc407e96ca9
-date    2026-09-01T21:40:04-05:00
+commit  760d46cb218136182c8d2ff3f75b7e1c8d8d5407
+date    2026-12-04T10:01:57-06:00
 prefix  scripts/
 
-sha256  ed64657a44e1975fae83d5e4a8fca5bc2820399ed3f7d555eb65aff00e6bbefb  build-all-cpc-rules.sh
-sha256  ffb6c978cdfff4d8842a3279ddf7056cbc72443684ad1f1f283d29078c3655f8  build-cpc-rule.sh
-sha256  04fdd1c454bb8a1e2b7a581e1e45c36725d02c2d424596978f26405f41b4be51  build.sh
-sha256  c1539599785f11b2ed4d6ba6716ab1567682a4585fab6c860688caa0258cb573  bump-eoc-version.py
-sha256  f9a8f40717d8fdac14d4d5f55ad1d389fd92332124e03f1f3f391d01d79c415b  check-checker-soundness.sh
-sha256  2692a787e569332c3b0b22a8977598608aff4f6dd2872e013e61f50b798cfdec  check-parser-tables.py
-sha256  cd0899e9ad15817a9278d1bb1d05fe8cb98cda3e31d5463b937527931d8f5e6e  check-proof-hygiene.sh
-sha256  d49f7b90387ce61b88d057bb0bc3650713cdc3b725a7f8f8498a428d6d39d7e2  check-proof-modularity.sh
-sha256  eeda2eb167aedec222a1e157196568c106d9de50750863611a72039e68c06899  check-rule-style.sh
+sha256  8ea5c8f792ee3c2d54511a6eca5a759e3ca8c48b1672928342da90acee0ad498  build-all-cpc-rules.sh
+sha256  5e6d7b6d7970d2362d876de8d2ad0a4305e6728ca2d1b3aa67316f1cc66a48c4  build-cpc-rule.sh
+sha256  499771267fcfaa105e19092a23fb72122b3bf844c4752617854a33b1523dde92  build.sh
+sha256  867ef193ecc94d3c8c92fe766b2bf80b304af67c608479d10504283137966ebe  bump-eoc-version.py
+sha256  d4f1657a6528b261430eeb748f8896d33ca349bd52fc52fb59a3cd2d1b0372d1  cache-mathlib.sh
+sha256  10ce6621190667815c20e36af84bfd7922368a5ac23266f7e6dae0427d5ef67f  check-checker-boundary.py
+sha256  1118efcf8d48629a6afe9813727b2f92dfee8983e8f37e0b8e9bf1c5a60bab22  check-checker-soundness.sh
+sha256  191a83353d2f88caec9acc3067ff433d30c839d6b6eff5b759186ad529668552  check-parser-tables.py
+sha256  3dcbc5fbed5cd20c5a6deec61580c6975865b9cd051384153a518038f59111b7  check-proof-hygiene.sh
+sha256  1f1dd7371ed7a986d8e27905fa09e6aab4b86eb7d2852ffd1fdc9844f79913c8  check-proof-modularity.sh
+sha256  ce0f3021b1cdbf195bbd61b126879f1682d060cafa55652c69bc130496247872  check-rule-style.sh
+sha256  a6e8152710171403f445636c7ea068b4efde7e55ddd642eff0333f481b6d32e8  ci-cache-prune.sh
 sha256  c86003c4d9348d5845bedb9d59d3ef4b395f04955fe1bfe6c2e1d0e6053cad1d  classify-core-rule-status.sh
 sha256  49f8b03f9051520cf11b92308e7424a6e90590797d0548804f93e9d657e885d9  classify-rule-status.py
-sha256  e04568d9eb49b6c45ec78344c54436fb827c836ae35ba13321750eb027cfa6e6  clean-build.sh
+sha256  107bf5487d6ffd979978bce871b50aa8dc40978717b78a2b4b12ebd559120778  clean-build.sh
 sha256  b87d1f748a827029c4ad5eb6c3ddc2658965ed0b40a845681974d798683c812e  core-rules.txt
 sha256  bd3347396e64b5672580359e49a7f76ee3cac8100afb55e32445b106d17d2eb8  cpc-loc-summary.py
-sha256  08a6bb09e34dc10b156ff94a89f4a44014c330777c966976e24d0035615ff72c  cpc-rule-loc.py
+sha256  2a8a8452d54b43a38d27ec63b832ee364c897ddcb1ce11f094e6e4b9d1c57797  cpc-proofs-archive.sh
+sha256  0bf2427c6aacad5d35334aade82d52d199bd539fbecbc91e0969ffab4a4201f9  cpc-proofs-plan.py
+sha256  d24a663d6948c9beee52a21e4033cf11eabdc3b29c161ae126bd1e016d5b43b7  cpc-proofs-publish.sh
+sha256  c55d497ab4acf97c91acdc289bf0b29e54392245974730b57d75a6f520e92a23  cpc-rule-loc.py
 sha256  1d8782275adc9555098502468f3f902c516849fab5c5e7b2c68c48586d8d15b8  lean-toolchain-env.sh
-sha256  78df3cb326077de1e9ed63a5636d4b02aa3bd0df9b910a360fb087cd21f3e719  run-ci.sh
+sha256  b5323f9d16c73d9fedbe9f527d5ddfbca993cec48b1aefeb003cce6a727c3eec  run-ci.sh

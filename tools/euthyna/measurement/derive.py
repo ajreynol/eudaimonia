@@ -23,7 +23,7 @@ So this reads a snapshot's raw outputs and derives:
   surplus       proof reach minus the floor, per rule. This is the part of a
                 rule's proof that is about *that rule*, and it is the number a
                 generality argument has to move: the floor is paid once, the
-                surplus is paid 591 times.
+                surplus is paid once per rule.
 
   concentration what share of the total surplus the heaviest tenth of rules
                 holds. A development where a few rules carry the weight admits
