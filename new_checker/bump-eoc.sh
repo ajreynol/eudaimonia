@@ -8,7 +8,7 @@ usage() {
 usage: new_checker/bump-eoc.sh [--commit <sha>] [--refresh-smt] [--dry-run]
 
   --commit <sha>  pin this commit instead of the head of Ethos main
-  --refresh-smt   also replace examples/*/smt.eos with the compiler's fixture
+  --refresh-smt   also replace defs/smt.eos with the compiler's fixture
   --dry-run       report what would change, write nothing
 
 By default only templates/install/get-eo-compiler.sh.in changes. Both semantics
@@ -78,7 +78,7 @@ else
   report "${PIN_FILE}" 0
 fi
 if [ "${REFRESH}" = 1 ]; then
-  for f in examples/*/smt.eos; do
+  for f in defs/smt.eos; do
     if cmp -s "${tmp}/smt.eos" "${f}"; then report "${f}" 0
     else
       [ "${DRY}" = 1 ] || cp "${tmp}/smt.eos" "${f}"
@@ -86,7 +86,7 @@ if [ "${REFRESH}" = 1 ]; then
     fi
   done
 else
-  echo '    Preserving the Logos semantics snapshots.'
+  echo '    Preserving the Logos semantics snapshots (defs/smt.eos, examples/cpc/Cpc.eos).'
 fi
 if [ "${DRY}" = 1 ]; then
   echo 'Dry run: nothing was written.'

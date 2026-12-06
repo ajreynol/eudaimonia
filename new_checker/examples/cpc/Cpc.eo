@@ -92,11 +92,12 @@
 (declare-const xor (-> Bool Bool Bool) :left-assoc)
 (declare-parameterized-const = ((A Type :implicit)) (-> A A Bool)
   :chainable and)
-(program $get_lambda_type ((x @List) (xs @List :list) (B Type))
+(program $get_lambda_type
+  ((T Type) (U Type) (s U) (xs @List :list) (B Type))
   :signature (@List Type) Type
   (
-  (($get_lambda_type (@list x xs) B)
-    (-> (eo::typeof x) ($get_lambda_type xs B)))
+  (($get_lambda_type (@list (eo::var s T) xs) B)
+    (-> T ($get_lambda_type xs B)))
   (($get_lambda_type @list.nil B) B)
   )
 )
@@ -1291,20 +1292,63 @@
     (@mon ($mvar_mul_mvar a1 a2) (eo::mul c1 c2)))
   )
 )
-(program $poly_mul_mon ((m1 @Monomial) (m2 @Monomial) (p2 @Polynomial :list))
-  :signature (@Monomial @Polynomial) @Polynomial
+(program $poly_merge_pairs ((q1 @Polynomial) (q2 @Polynomial) (ps eo::List :list))
+  :signature (eo::List) eo::List
   (
-  (($poly_mul_mon m1 (@poly m2 p2))
-    ($poly_add (@poly ($mon_mul_mon m1 m2)) ($poly_mul_mon m1 p2)))
-  (($poly_mul_mon m1 @poly.zero)  @poly.zero)
+  (($poly_merge_pairs (eo::List::cons q1 q2 ps))
+    (_ eo::List::cons ($poly_add q1 q2) ($poly_merge_pairs ps)))
+  (($poly_merge_pairs ps) ps)
   )
 )
-(program $poly_mul ((m @Monomial) (p1 @Polynomial :list) (p @Polynomial))
+(program $poly_sum_rec ((x @Polynomial) (f eo::List :list) (q @Polynomial) (ps eo::List :list))
+  :signature (eo::List eo::List) @Polynomial
+  (
+  (($poly_sum_rec f eo::List::nil)              @poly.zero)
+  (($poly_sum_rec f (eo::List::cons q))         q)
+  (($poly_sum_rec (eo::List::cons x f) ps)      ($poly_sum_rec f ($poly_merge_pairs ps)))
+  )
+)
+(program $poly_sum ((ps eo::List :list))
+  :signature (eo::List) @Polynomial
+  (
+  (($poly_sum ps) ($poly_sum_rec ps ps))
+  )
+)
+(program $poly_runs_cons
+  ((a eo::List) (c Real) (b eo::List) (d Real) (q @Polynomial :list) (ps eo::List :list))
+  :signature (@Monomial eo::List) eo::List
+  (
+  (($poly_runs_cons (@mon a c) (eo::List::cons (@poly (@mon b d) q) ps))
+    (eo::ite ($compare_var a b)
+      (_ eo::List::cons (_ @poly (@mon a c) (@poly (@mon b d) q)) ps)
+      (_ eo::List::cons (@poly (@mon a c)) (eo::List::cons (@poly (@mon b d) q) ps))))
+  (($poly_runs_cons (@mon a c) ps)
+    (_ eo::List::cons (@poly (@mon a c)) ps))
+  )
+)
+(program $poly_mul_mon_runs ((m1 @Monomial) (m2 @Monomial) (p2 @Polynomial :list))
+  :signature (@Monomial @Polynomial) eo::List
+  (
+  (($poly_mul_mon_runs m1 @poly.zero) eo::List::nil)
+  (($poly_mul_mon_runs m1 (@poly m2 p2))
+    ($poly_runs_cons ($mon_mul_mon m1 m2) ($poly_mul_mon_runs m1 p2)))
+  )
+)
+(define $poly_mul_mon ((m1 @Monomial) (p @Polynomial))
+  ($poly_sum ($poly_mul_mon_runs m1 p)))
+(program $poly_mul_list ((m @Monomial) (p1 @Polynomial :list) (p @Polynomial))
+  :signature (@Polynomial @Polynomial) eo::List
+  (
+  (($poly_mul_list (@poly m p1) p)
+    (_ eo::List::cons ($poly_mul_mon m p) ($poly_mul_list p1 p)))
+  (($poly_mul_list @poly.zero p) eo::List::nil)
+  )
+)
+(program $poly_mul ((m @Monomial) (p1 @Polynomial) (p @Polynomial))
   :signature (@Polynomial @Polynomial) @Polynomial
   (
-  (($poly_mul (@poly m p1) p) ($poly_add ($poly_mul_mon m p) ($poly_mul p1 p)))
-  (($poly_mul @poly.zero p)   @poly.zero)
-  (($poly_mul p @poly.zero)   @poly.zero)
+  (($poly_mul p1 (@poly m))  ($poly_mul_mon m p1))
+  (($poly_mul p1 p)          ($poly_sum ($poly_mul_list p1 p)))
   )
 )
 (define $get_arith_poly_norm_div ((a Real) (a1p @Polynomial) (a2 Real))
@@ -1312,13 +1356,23 @@
     (eo::ite (eo::ite (eo::is_q a2q) (eo::not (eo::eq a2q 0/1)) false)
       ($poly_mul_mon (@mon eo::List::nil (eo::qdiv 1/1 a2q)) a1p)
       (@poly (@mon (eo::List::cons a) 1/1)))))
+(program $get_arith_poly_norm ((T Type)) :signature (T) @Polynomial)
+(program $get_arith_poly_norm_summands ((T Type) (U Type) (a T) (a1 U) (a2 T :list))
+  :signature (T) eo::List
+  (
+  (($get_arith_poly_norm_summands (+ a1 a2))
+    (_ eo::List::cons ($get_arith_poly_norm a1) ($get_arith_poly_norm_summands a2)))
+  (($get_arith_poly_norm_summands a)
+    (eo::List::cons ($get_arith_poly_norm a)))
+  )
+)
 (program $get_arith_poly_norm
   ((T Type) (U Type) (V Type) (a T) (a1 U) (a2 V :list))
   :signature (T) @Polynomial
   (
   (($get_arith_poly_norm (- a1))  ($poly_neg ($get_arith_poly_norm a1)))
   (($get_arith_poly_norm (+ a1 a2))
-    ($poly_add ($get_arith_poly_norm a1) ($get_arith_poly_norm a2)))
+    ($poly_sum (_ eo::List::cons ($get_arith_poly_norm a1) ($get_arith_poly_norm_summands a2))))
   (($get_arith_poly_norm (- a1 a2))
     ($poly_add ($get_arith_poly_norm a1) ($poly_neg ($get_arith_poly_norm a2))))
   (($get_arith_poly_norm (* a1 a2))
@@ -1335,13 +1389,24 @@
         (@poly (@mon (eo::List::cons a) 1/1)))))
   )
 )
+(program $get_bv_poly_norm_rec ((m Int)) :signature ((BitVec m)) @Polynomial)
+(program $get_bv_poly_norm_summands
+  ((m Int) (b (BitVec m)) (b1 (BitVec m)) (b2 (BitVec m) :list))
+  :signature ((BitVec m)) eo::List
+  (
+  (($get_bv_poly_norm_summands (bvadd b1 b2))
+    (_ eo::List::cons ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_summands b2)))
+  (($get_bv_poly_norm_summands b)
+    (eo::List::cons ($get_bv_poly_norm_rec b)))
+  )
+)
 (program $get_bv_poly_norm_rec
   ((m Int) (b (BitVec m)) (b1 (BitVec m)) (b2 (BitVec m) :list))
   :signature ((BitVec m)) @Polynomial
   (
   (($get_bv_poly_norm_rec (bvneg b1)) ($poly_neg ($get_bv_poly_norm_rec b1)))
   (($get_bv_poly_norm_rec (bvadd b1 b2))
-    ($poly_add ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_rec b2)))
+    ($poly_sum (_ eo::List::cons ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_summands b2))))
   (($get_bv_poly_norm_rec (bvsub b1 b2))
     ($poly_add ($get_bv_poly_norm_rec b1)
       ($poly_neg ($get_bv_poly_norm_rec b2))))
@@ -2467,27 +2532,8 @@
   ($substitute_simul_rec false z (@list x) (@list y) @list.nil))
 (define $rename_simul ((S Type :implicit) (x S) (xs @List) (ys @List))
   ($substitute_simul_rec true x xs ys @list.nil))
-(program $beta_reduce_type ((T Type) (U Type) (x T) (xs @List :list))
-  :signature (Type @List) Type
-  (
-  (($beta_reduce_type (-> T U) (@list x xs))  ($beta_reduce_type U xs))
-  (($beta_reduce_type T @list.nil)            T)
-  )
-)
-(program $beta_reduce
-  ((U Type) (T Type) (S Type) (u U) (f (-> T U)) (a T) (t S) (x T)
-    (xs @List :list) (ss @List :list))
-  :signature
-    ((eo::quote u) (eo::quote ss))
-    ($beta_reduce_type (eo::typeof u) ss)
-  (
-  (($beta_reduce (_ (lambda (@list x xs) t) a) @list.nil)
-    (eo::define ((st ($substitute x a t)))
-      (eo::ite (eo::eq xs @list.nil) st (lambda xs st))))
-  (($beta_reduce (lambda xs t) ss)  ($substitute_simul t xs ss))
-  (($beta_reduce (f a) ss)          ($beta_reduce f (@list a ss)))
-  )
-)
+(define $is_unique_list ((xs @List))
+  (eo::eq (eo::list_setof @list xs) xs))
 
 ; ==== programs/Strings.eo ====
 ; (theories/Arith.eo is included above)
@@ -2542,8 +2588,9 @@
 (define $str_cons ((T Type :implicit) (x (Seq T)) (y (Seq T))) (_ str.++ x y))
 (define $str_is_code_point ((n Int))
   (eo::ite (eo::is_z n)
-    (eo::ite ($compare_geq 196608 n) (eo::not (eo::is_neg n)) false)
+    (eo::ite ($compare_geq eo::max_code_point n) (eo::not (eo::is_neg n)) false)
     false))
+(define $str_alpha_card () (eo::add eo::max_code_point 1))
 (define $str_self_if_empty ((T Type :implicit) (t T))
   (eo::requires t ($seq_empty (eo::typeof t)) t))
 (program $str_fixed_len_re
@@ -3042,10 +3089,10 @@
   (
   (($mk_str_eager_reduction (str.from_code n))
     (eo::define ((k (@purify (str.from_code n))))
-      (ite (and (<= 0 n) (< n 196608)) (= n (str.to_code k)) (= k ""))))
+      (ite (and (<= 0 n) (< n $str_alpha_card)) (= n (str.to_code k)) (= k ""))))
   (($mk_str_eager_reduction (str.to_code s))
     (eo::define ((t (str.to_code s)))
-      (ite (= (str.len s) 1) (and (>= t 0) (< t 196608)) (= t (eo::neg 1)))))
+      (ite (= (str.len s) 1) (and (>= t 0) (< t $str_alpha_card)) (= t (eo::neg 1)))))
   (($mk_str_eager_reduction (str.to_int s)) (>= (str.to_int s) -1))
   (($mk_str_eager_reduction (str.contains x y))
     (eo::define ((k1 (@purify ($str_first_ctn_pre x y))))
@@ -3375,15 +3422,11 @@
 )
 (define $str_re_includes_base ((r1 RegLan) (r2 RegLan))
   (eo::ite (eo::eq r1 r2) true ($str_re_includes_base_rec r1 r2)))
-(program $str_re_includes_rec
-  ((s1 String) (s2 String) (s3 String) (s4 String) (r1 RegLan)
-    (r2 RegLan :list) (r3 RegLan) (r4 RegLan :list))
-  :signature (RegLan RegLan) Bool
+(program $str_re_includes_concat
+  ((r1 RegLan) (r2 RegLan :list) (r3 RegLan) (r4 RegLan :list))
+  :signature (RegLan RegLan RegLan RegLan) Bool
   (
-  (($str_re_includes_rec (re.++ r1) (re.++ r3)) ($str_re_includes_base r1 r3))
-  (($str_re_includes_rec (re.++ r1) r3)         ($str_re_includes_base r1 r3))
-  (($str_re_includes_rec r1 (re.++ r3))         ($str_re_includes_base r1 r3))
-  (($str_re_includes_rec (re.++ r1 r2) (re.++ r3 r4))
+  (($str_re_includes_concat r1 r2 r3 r4)
     (eo::ite (eo::ite
         ($str_re_includes_base r1 r3)
         ($str_re_includes r2 r4)
@@ -3402,6 +3445,22 @@
             false)
           true
           false))))
+  )
+)
+(program $str_re_includes_rec
+  ((s1 String) (s2 String) (s3 String) (s4 String) (r1 RegLan)
+    (r2 RegLan :list) (r3 RegLan) (r4 RegLan :list))
+  :signature (RegLan RegLan) Bool
+  (
+  (($str_re_includes_rec (re.++ r1) (re.++ r3)) ($str_re_includes_base r1 r3))
+  (($str_re_includes_rec (re.++ r1) r3)         ($str_re_includes_base r1 r3))
+  (($str_re_includes_rec (re.++ r1 r2) (re.++ r3))
+    (eo::ite ($str_re_includes_base (re.++ r1 r2) r3)
+      true
+      ($str_re_includes_concat r1 r2 r3 @re.empty)))
+  (($str_re_includes_rec r1 (re.++ r3))         ($str_re_includes_base r1 r3))
+  (($str_re_includes_rec (re.++ r1 r2) (re.++ r3 r4))
+    ($str_re_includes_concat r1 r2 r3 r4))
   (($str_re_includes_rec (re.++ r1 r2) @re.empty)
     (eo::and (eo::eq r1 (re.* (re.++ re.allchar))) (eo::eq r2 @re.empty)))
   (($str_re_includes_rec r1 r3) false)
@@ -4406,12 +4465,15 @@
     (eo::define ((sn ($str_nary_intro s)))
     (eo::define ((tl ($str_value_len t)))
       (eo::requires
+        ($is_seq_const t)
+        true
+      (eo::requires
         ($is_seq_const s)
         true
         (eo::ite (eo::is_neg n)
           -1
           (eo::ite (eo::gt n tl) -1 ($seq_find ($seq_subsequence n tl tn) sn n))
-        ))))))
+        )))))))
   (($seq_eval (seq.prefixof t s))
     ($seq_is_prefix ($str_nary_intro t) ($str_nary_intro s)))
   (($seq_eval (seq.suffixof t s))
@@ -4608,7 +4670,7 @@
   :conclusion (= (@purify x) x)
 )
 (define $is_unique_var_list ((xs @List))
-  (eo::and ($is_var_list xs) (eo::eq (eo::list_setof @list xs) xs)))
+  (eo::and ($is_var_list xs) ($is_unique_list xs)))
 (program $is_renaming_rec
   ((T Type) (xs @List :list) (ys @List :list) (s1 String) (s2 String))
   :signature (@List @List) Bool
@@ -4628,11 +4690,6 @@
       (($contains_atomic_term_list_free t vs) false)
       (($contains_atomic_term_list_free t ts) false))
   :conclusion (= t ($rename_simul t vs ts))
-)
-(declare-rule beta-reduce ((T Type) (a T) (b T))
-  :args ((= a b))
-  :requires ((($beta_reduce a @list.nil) b))
-  :conclusion (= a b)
 )
 (declare-rule quant_var_reordering ((x @List) (y @List) (F Bool))
   :args ((= (forall x F) (forall y F)))
@@ -4831,10 +4888,26 @@
     ($mk_dt_inst_rec ($dt_get_selectors D c) x ($dt_inst_cons_of D c)))
   )
 )
-(declare-rule dt-inst ((D Type) (T Type) (c T) (x D) (t D))
-  :args ((= (is c x) (= x t)))
-  :requires ((($mk_dt_inst (eo::typeof x) c x) t))
-  :conclusion (= (is c x) (= x t))
+(program $mk_dt_inst_tuple
+  ((D Type) (T1 Type) (T2 Type :list) (xt (Tuple T1 T2)) (xu UnitTuple))
+  :signature (Type D) D
+  (
+  (($mk_dt_inst_tuple (Tuple T1 T2) xt)
+    ($mk_dt_inst_tuple_rec (Tuple T1 T2) xt 0))
+  (($mk_dt_inst_tuple UnitTuple xu) tuple.unit)
+  )
+)
+(program $mk_dt_inst_prem ((D Type) (C Type) (c C) (x D))
+  :signature (Bool D) D
+  (
+  (($mk_dt_inst_prem true x)      ($mk_dt_inst_tuple (eo::typeof x) x))
+  (($mk_dt_inst_prem (is c x) x)  ($mk_dt_inst (eo::typeof x) c x))
+  )
+)
+(declare-rule dt_inst ((D Type) (x D) (t D) (prem Bool))
+  :args ((= prem (= x t)))
+  :requires ((($mk_dt_inst_prem prem x) t))
+  :conclusion (= prem (= x t))
 )
 (declare-rule dt-collapse-selector
   ((D Type) (T Type) (S1 Type) (S2 Type) (s (-> S1 S2)) (t D) (ti T))
@@ -4926,7 +4999,8 @@
     (eo::define ((index (eo::list_find eo::List::cons ss s)))
       (eo::ite (eo::is_neg index)
         t
-        ($dt_collapse_updater_rhs t a (eo::add (eo::len ss) index -1))))))
+        ($dt_collapse_updater_rhs t a
+          (eo::add (eo::list_len eo::List::cons ss) (eo::neg index) -1))))))
   (($mk_dt_collapse_updater_rhs (tuple.update n t a))
     ($tuple_collapse_updater_rhs t a n))
   )
@@ -4977,13 +5051,29 @@
     ($tuple_updater_elim_rhs (tuple.update n t a) ss))
   )
 )
+(program $mk_dt_updater_elim_conc
+  ((D Type) (T Type) (C Type) (s (-> D T)) (t D) (a T) (n Int) (c C) (tu D))
+  :signature (D D) Bool
+  (
+  (($mk_dt_updater_elim_conc (tuple.update n t a) tu)
+    (eo::requires
+      ($mk_dt_updater_elim_rhs (tuple.update n t a) tuple
+        ($dt_get_selectors (eo::typeof t) tuple))
+      tu
+      true))
+  (($mk_dt_updater_elim_conc (update s t a) (ite (is c t) tu t))
+    (eo::requires
+      ($mk_dt_updater_elim_rhs (update s t a) c
+        ($dt_get_selectors (eo::typeof t) c))
+      tu
+      true))
+  )
+)
 (declare-rule dt-updater-elim
-  ((D Type) (T Type) (C Type) (t D) (a T) (u (-> D T D)) (tu D) (c C))
-  :args ((= (u t a) (ite (is c t) tu t)))
-  :requires
-    ((($mk_dt_updater_elim_rhs (u t a) c ($dt_get_selectors (eo::typeof t) c))
-        tu))
-  :conclusion (= (u t a) (ite (is c t) tu t))
+  ((D Type) (T Type) (t D) (a T) (u (-> D T D)) (rhs D))
+  :args ((= (u t a) rhs))
+  :requires ((($mk_dt_updater_elim_conc (u t a) rhs) true))
+  :conclusion (= (u t a) rhs)
 )
 
 ; ==== rules/Rewrites.eo ====
@@ -6490,28 +6580,6 @@
         (and (or (= _let_3 _let_2) (= _let_3 (bvnot _let_2)))
           (= x1 (extract nm2 0 _let_1)))))))
 )
-(declare-rule bv-zero-extend-eq-const-1
-  ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int) (nmm1 Int))
-  :premises ((= nm2 (- (@bvsize x1) 1)) (= nmm1 (- nm1 1)))
-  :args (x1 m1 c1 nm1 nm2 nmm1)
-  :conclusion
-    (=
-      (= (zero_extend m1 x1) (@bv c1 nm1))
-      (eo::define ((_let_1 (@bv c1 nm1)))
-        (and (= (extract nmm1 nm2 _let_1) (@bv 0 m1))
-          (= x1 (extract nm2 0 _let_1)))))
-)
-(declare-rule bv-zero-extend-eq-const-2
-  ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int) (nmm1 Int))
-  :premises ((= nm2 (- (@bvsize x1) 1)) (= nmm1 (- nm1 1)))
-  :args (x1 m1 c1 nm1 nm2 nmm1)
-  :conclusion
-    (=
-      (= (@bv c1 nm1) (zero_extend m1 x1))
-      (eo::define ((_let_1 (@bv c1 nm1)))
-        (and (= (extract nmm1 nm2 _let_1) (@bv 0 m1))
-          (= x1 (extract nm2 0 _let_1)))))
-)
 (declare-rule bv-zero-extend-ult-const-1
   ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int))
   :premises
@@ -6697,6 +6765,14 @@
 (declare-rule sets-minus-self ((@T0 Type) (x1 (Set @T0)))
   :args (x1 (Set @T0))
   :conclusion (= (set.minus x1 x1) (as set.empty (Set @T0)))
+)
+(declare-rule sets-union-self ((@T0 Type) (x1 (Set @T0)))
+  :args (x1)
+  :conclusion (= (set.union x1 x1) x1)
+)
+(declare-rule sets-inter-self ((@T0 Type) (x1 (Set @T0)))
+  :args (x1)
+  :conclusion (= (set.inter x1 x1) x1)
 )
 (declare-rule sets-is-empty-elim ((@T0 Type) (x1 (Set @T0)))
   :args (x1 (Set @T0))
@@ -7073,6 +7149,21 @@
   :args (x1 y1)
   :conclusion (= (seq.contains x1 y1) true)
 )
+(declare-rule str-contains-cnst-split-leq-one ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (c1 (Seq @T0)) (d1 (Seq @T1)) (ds1 (Seq @T2) :list) (t1 (Seq @T3)))
+  :premises ((= (seq.len c1) 1) (= (<= (seq.len t1) 1) true))
+  :args (c1 d1 ds1 t1)
+  :conclusion (= (seq.contains (seq.++ c1 d1 ds1) t1) (or (= c1 t1) (seq.contains (eo::list_singleton_elim str.++ (seq.++ d1 ds1)) t1)))
+)
+(declare-rule str-contains-strip-from-int-pre ((n1 Int) (x1 String) (xs1 String :list) (s1 String))
+  :premises ((= (str.is_digit (str.substr s1 0 1)) false))
+  :args (n1 x1 xs1 s1)
+  :conclusion (= (str.contains (str.++ (str.from_int n1) x1 xs1) s1) (str.contains (eo::list_singleton_elim str.++ (str.++ x1 xs1)) s1))
+)
+(declare-rule str-contains-strip-from-int-post ((xs1 String :list) (x1 String) (n1 Int) (s1 String))
+  :premises ((= (str.is_digit (str.substr s1 (- (str.len s1) 1) 1)) false))
+  :args (xs1 x1 n1 s1)
+  :conclusion (= (str.contains (str.++ xs1 x1 (str.from_int n1)) s1) (str.contains (eo::list_singleton_elim str.++ (str.++ xs1 x1)) s1))
+)
 (declare-rule str-contains-char
   ((@T0 Type) (@T1 Type) (x1 (Seq @T0)) (y1 (Seq @T1)))
   :premises ((= (seq.len x1) 1))
@@ -7147,6 +7238,34 @@
   :premises ((= (seq.len r1) 0))
   :args (t1 s1 r1)
   :conclusion (= (seq.replace t1 r1 s1) (seq.++ s1 t1))
+)
+(declare-rule str-replace-substr-idx
+  ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (@T4 Type) (x1 (Seq @T0))
+    (t1 (Seq @T1)) (ts1 (Seq @T2) :list) (y1 (Seq @T3)) (i1 Int) (j1 Int)
+    (z1 (Seq @T4)))
+  :premises ((=
+    (> (+ (seq.len (seq.++ t1 t1 ts1)) j1) (+ (seq.len x1) 1 (seq.len t1)))
+    true))
+  :args (x1 t1 ts1 y1 i1 j1 z1)
+  :conclusion
+    (=
+      (seq.replace x1 (seq.++ t1 ts1 (seq.extract y1 i1 j1)) z1)
+      (seq.replace x1
+        (seq.++ t1 ts1
+          (seq.extract y1 i1
+            (+ (seq.len x1) 1
+              (- (seq.len (eo::list_singleton_elim str.++ (seq.++ t1 ts1)))))))
+        z1))
+)
+(declare-rule str-replace-substr-idx-single
+  ((@T0 Type) (@T1 Type) (@T2 Type) (x1 (Seq @T0)) (y1 (Seq @T1)) (i1 Int)
+    (j1 Int) (z1 (Seq @T2)))
+  :premises ((= (> j1 (+ (seq.len x1) 1)) true))
+  :args (x1 y1 i1 j1 z1)
+  :conclusion
+    (=
+      (seq.replace x1 (seq.extract y1 i1 j1) z1)
+      (seq.replace x1 (seq.extract y1 i1 (+ (seq.len x1) 1)) z1))
 )
 (declare-rule str-replace-one-pre
   ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (@T4 Type) (t1 (Seq @T0))
@@ -7282,6 +7401,27 @@
   :args (t1 s1 n1)
   :conclusion (= (seq.indexof t1 s1 n1) -1)
 )
+(declare-rule str-indexof-len
+  ((@T0 Type) (@T1 Type) (t1 (Seq @T0)) (s1 (Seq @T1)) (n1 Int))
+  :premises ((= (> (seq.len s1) (- (seq.len t1) n1)) true))
+  :args (t1 s1 n1)
+  :conclusion (= (seq.indexof t1 s1 n1) -1)
+)
+(declare-rule str-indexof-strip-char-pre ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (c1 (Seq @T0)) (t1 (Seq @T1)) (ts1 (Seq @T2) :list) (s1 (Seq @T3)))
+  :premises ((= (seq.len c1) 1) (= (seq.prefixof s1 (seq.++ c1 t1 ts1)) false) (= (seq.contains (seq.++ c1 t1 ts1) s1) true))
+  :args (c1 t1 ts1 s1)
+  :conclusion (= (seq.indexof (seq.++ c1 t1 ts1) s1 0) (+ 1 (seq.indexof (eo::list_singleton_elim str.++ (seq.++ t1 ts1)) s1 0)))
+)
+(declare-rule str-indexof-strip-prefix-len ((@T0 Type) (@T1 Type) (@T2 Type) (s1 (Seq @T0)) (s2 (Seq @T1)) (t1 (Seq @T2)) (n1 Int))
+  :premises ((= (seq.len s1) n1) (= (seq.contains s2 t1) true))
+  :args (s1 s2 t1 n1)
+  :conclusion (= (seq.indexof (seq.++ s1 s2) t1 n1) (+ (seq.len s1) (seq.indexof s2 t1 0)))
+)
+(declare-rule str-indexof-strip-sym-len ((@T0 Type) (@T1 Type) (@T2 Type) (s1 (Seq @T0)) (s2 (Seq @T1)) (t1 (Seq @T2)) (n1 Int) (m1 Int))
+  :premises ((= m1 (- n1 (seq.len s1))) (= (>= m1 0) true) (= (>= (seq.len s2) m1) true) (= (seq.contains (seq.extract s2 m1 (seq.len s2)) t1) true))
+  :args (s1 s2 t1 n1 m1)
+  :conclusion (= (seq.indexof (seq.++ s1 s2) t1 n1) (+ (seq.len s1) (seq.indexof s2 t1 m1)))
+)
 (declare-rule str-indexof-contains-pre
   ((@T0 Type) (@T1 Type) (@T2 Type) (t1 (Seq @T0)) (t2 (Seq @T1) :list)
     (s1 (Seq @T2)) (n1 Int))
@@ -7334,6 +7474,16 @@
       (= (seq.extract t1 n1 (seq.len t1)) (seq.extract r1 n1 (seq.len r1))))
   :args (t1 s1 r1 n1)
   :conclusion (= (= (seq.indexof t1 s1 n1) (seq.indexof r1 s1 n1)) true)
+)
+(declare-rule str-indexof-re-oob ((t1 String) (r1 RegLan) (n1 Int))
+  :premises ((= (> n1 (str.len t1)) true))
+  :args (t1 r1 n1)
+  :conclusion (= (str.indexof_re t1 r1 n1) -1)
+)
+(declare-rule str-indexof-re-oob2 ((t1 String) (r1 RegLan) (n1 Int))
+  :premises ((= (> 0 n1) true))
+  :args (t1 r1 n1)
+  :conclusion (= (str.indexof_re t1 r1 n1) -1)
 )
 (declare-rule str-indexof-re-none ((t1 String) (n1 Int))
   :args (t1 n1)
@@ -7415,6 +7565,10 @@
 (declare-rule str-leq-empty-eq ((s1 String))
   :args (s1)
   :conclusion (= (str.<= s1 "") (= s1 ""))
+)
+(declare-rule str-leq-id ((s1 String))
+  :args (s1)
+  :conclusion (= (str.<= s1 s1) true)
 )
 (declare-rule str-leq-concat-false
   ((s1 String :list) (t1 String) (s2 String) (t2 String :list)
@@ -7506,6 +7660,13 @@
   ((@T0 Type) (@T1 Type) (@T2 Type) (x1 (Seq @T0)) (y1 (Seq @T1))
     (w1 (Seq @T2)))
   :premises ((= (seq.len w1) 1))
+  :args (x1 y1 w1)
+  :conclusion (= (seq.contains (seq.replace x1 y1 x1) w1) (seq.contains x1 w1))
+)
+(declare-rule str-contains-repl-self-tgt-leq-one
+  ((@T0 Type) (@T1 Type) (@T2 Type) (x1 (Seq @T0)) (y1 (Seq @T1))
+    (w1 (Seq @T2)))
+  :premises ((= (<= (seq.len w1) 1) true))
   :args (x1 y1 w1)
   :conclusion (= (seq.contains (seq.replace x1 y1 x1) w1) (seq.contains x1 w1))
 )
@@ -7671,10 +7832,19 @@
   :args (xs1 ys1)
   :conclusion (= (re.union xs1 (re.* re.allchar) ys1) (re.* re.allchar))
 )
-(declare-rule re-union-const-elim ((r1 RegLan) (s1 String))
+(declare-rule re-union-const-elim ((r1 RegLan) (ys1 RegLan :list) (s1 String))
   :premises ((= (str.in_re s1 r1) true))
-  :args (r1 s1)
-  :conclusion (= (re.union (str.to_re s1) r1) r1)
+  :args (r1 ys1 s1)
+  :conclusion
+    (= (re.union (str.to_re s1) r1 ys1)
+      (eo::list_singleton_elim re.union (re.union r1 ys1)))
+)
+(declare-rule re-inter-const-elim ((r1 RegLan) (ys1 RegLan :list) (s1 String))
+  :premises ((= (str.in_re s1 r1) true))
+  :args (r1 ys1 s1)
+  :conclusion
+    (= (re.inter (str.to_re s1) r1 ys1)
+      (eo::list_singleton_elim re.inter (re.inter (str.to_re s1) ys1)))
 )
 (declare-rule re-inter-all ((xs1 RegLan :list) (ys1 RegLan :list))
   :args (xs1 ys1)
@@ -7745,6 +7915,11 @@
   :premises ((= (str.in_re s1 (re.inter (str.to_re s1) x1 ys1)) false))
   :args (x1 ys1 s1)
   :conclusion (= (re.inter (str.to_re s1) x1 ys1) re.none)
+)
+(declare-rule re-inter-const-const-conflict ((xs1 RegLan :list) (s1 String) (ys1 RegLan :list) (t1 String) (zs1 RegLan :list))
+  :premises ((= (= s1 t1) false))
+  :args (xs1 s1 ys1 t1 zs1)
+  :conclusion (= (re.inter xs1 (str.to_re s1) ys1 (str.to_re t1) zs1) re.none)
 )
 (declare-rule str-substr-len-include
   ((@T0 Type) (@T1 Type) (s1 (Seq @T0)) (s2 (Seq @T1) :list) (n1 Int) (m1 Int))
@@ -7927,6 +8102,11 @@
 (declare-rule str-in-re-from-int-dig-range ((n1 Int))
   :args (n1)
   :conclusion (= (str.in_re (str.from_int n1) (re.* (re.range "0" "9"))) true)
+)
+(declare-rule re-char-in-str-star ((c1 String) (s1 String))
+  :premises ((= (str.len c1) 1))
+  :args (c1 s1)
+  :conclusion (= (str.in_re c1 (re.* (str.to_re s1))) (= s1 c1))
 )
 (declare-rule eq-refl ((@T0 Type) (t1 @T0))
   :args (t1)

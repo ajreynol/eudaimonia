@@ -68,7 +68,7 @@ python3 <a-checkout-of-anoieu>/scripts/policy_check.py --policy-version 1 --root
 ```
 
 On a push it is [`../.github/workflows/anoieu.yml`](../.github/workflows/anoieu.yml)
-that runs it, against the commit that file pins.
+that runs it, through anoieu's shared workflow at policy contract 1.
 
 **One thing that check cannot see, and nothing else does either.** It resolves
 every committed path and every anchor in this tree and **skips every `http`
@@ -86,7 +86,7 @@ only warning this repository is going to get.
 
 An agent may prepare every one of these and may take none of them.
 
-**Move the `anoieu` pin.** The next section is the whole of it.
+**Move to a new `anoieu` contract version.** The last section is the whole of it.
 
 **Carry anything to another repository.** A reply, a finding, a topic — the
 discussion file is a wire only in the sense that a person reads it and walks it
@@ -116,54 +116,21 @@ would be a prediction made by the people who made the prediction. There is no
 `report/` and there should not be one yet. Each child project states its own
 stance in its own README, and all of them are `no` or `not yet`.
 
-## The `anoieu` pin
+## The `anoieu` contract
 
-[`../.github/workflows/anoieu.yml`](../.github/workflows/anoieu.yml) names
-`ANOIEU_REV`, which is this repository on the **pinned** form rather than on
-anoieu's versioned contract. Moving it is how this tree takes on whatever the
-checker has learned to ask for since, and it is a commit here.
+[`../.github/workflows/anoieu.yml`](../.github/workflows/anoieu.yml) calls
+anoieu's shared policy workflow at `main` with `policy-version: '1'` — the
+**contract** form, as logos and most other members use — rather than pinning a
+checker commit.
 
-**The pin and the front page's declaration move together.** The checker at the
-current pin requires a membership declaration naming `ajreynol/anoieu`; the
-checker on anoieu's `main` accepts that *or* `ajreynol/kanon`, which is where
-the policy page is. So the declaration is written to satisfy both, and a bump is
-what would let it be written to satisfy one. They are coupled the way
-`ETHOS_VERSION` and `install/defs/smt.eos` are, and for the same reason.
+**Decided by the maintainer on 2026-12-06**, replacing the pin `dc2c613`
+(2026-08-31), which predated the contract and was flagged by kanon's
+2026-12-05 report card. Before the switch, anoieu's contract-1 checker reported
+**0 failures** on this tree.
 
-**The condition for moving it is anoieu's and it is not optional.** Move only to
-a commit where anoieu's own CI is green; ask about **that commit** rather than
-about their tip, because green-at-a-commit never changes afterwards and
-green-at-HEAD does; and refuse when the answer cannot be established, since
-*we asked and it is not green* and *we could not ask* are different facts and
-neither is a pass. It reads a remote, so it belongs in a person's hands or in a
-bump script and **never in this repository's CI**.
-
-**What has been established, which is not the same as the decision.** The
-candidate is `154228a`, the first commit in which `scripts/policy_check.py`
-takes `--policy-version` at all: its predecessor `87cc0c2` does not. Asked about
-that commit on **2026-09-17**: seven check runs, every one `success` — `suites
-(3.10)`, `suites (3.12)`, `documentation-up-to-date`, `corpus`, `refresh`,
-`oracle`, `policy`. That satisfies anoieu's condition. **It does not make the
-decision**, which is 191 commits of policy this tree has never been held to.
-
-**And a bump is no longer the only shape the decision has.** The policy allows a
-member to name a **contract** instead of a checker commit, calling anoieu's
-shared workflow: the obligations are fixed and the implementation is free to
-move, so a build can go red with nothing committed here. Read in the sibling
-checkouts on **2026-09-20**, of the ten members other than this one plus the
-president: seven — epikrisis, eunoia, kanon, koine, logos, paideia and tachyon
-— are on the contract form; aisthesis and eschaton pin `154228a`; dokimasia
-pins `87ad6825` through its own lock file; anoieu runs its own checker. Tachyon
-moved off its own pin since the previous reading on 2026-09-18, and eunoia and
-paideia joined on the contract. So `154228a` is one of two live pins rather
-than *where everybody went*, and the real choice here is
-**pin or contract** before it is *which commit*. Either is a person's, and the
-maintenance note on the front page says which form this repository is on so that
-a reader of a red build knows what could have moved.
-
-**What the pin costs while it stays.** The checker at it requires a
-`**Status:**` field on every discussion topic, which the shared policy retired —
-so this repository's discussion file, written to the policy, draws one minor
-finding per topic from a green, correctly pinned checker. Nothing goes red: the
-check is minor at that commit and the job exits 0. Where a pinned checker and
-the policy disagree the policy wins, and the bump is what clears the finding.
+What the form means for a red build: the obligations cannot change without a new
+contract number, which would be a commit here, but the implementation can, so a
+check can go red with nothing committed in this tree. Read the failing check's
+message against [kanon's policy page](https://github.com/ajreynol/kanon/blob/main/docs/policy.md)
+before assuming the tree regressed. Moving to a later contract version is a
+person's decision, as the pin was.

@@ -248,6 +248,7 @@ LEAN_OUTPUTS=(
   "SmtSyntax.lean:SmtSyntax.lean"
   "SmtTyping.lean:SmtTyping.lean"
   "SmtTranslate.lean:SmtTranslate.lean"
+  "CmdTranslation.lean:CmdTranslation.lean"
   "SmtModelDefs.lean:SmtModelDefs.lean"
   "SmtValueOrder.lean:SmtValueOrder.lean"
   "SmtModel.lean:SmtModel.lean"
@@ -602,7 +603,7 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   d_logos=no
   if [ -n "${SMT_SEMANTICS}" ]; then
     d_smt="$(file_digest "${SMT_SEMANTICS}" 2>/dev/null || true)"
-    [ "${d_smt}" != "64b8b9bb111b25f4d0ff8b65715a3aa4" ] || d_logos=yes
+    [ "${d_smt}" != "97fc216b670eaa5d69c22bc98e7aca5a" ] || d_logos=yes
   fi
 
   echo "==> Checking the calculus profile"

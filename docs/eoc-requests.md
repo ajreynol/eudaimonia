@@ -1,7 +1,7 @@
 # Notes for the eoc developer
 
-> Current baseline (2026-11-17): generated checkers now use Logos `cf187429`,
-> Ethos `947c5cdb` and Lean 4.34.0, split runtime from verification, and seed
+> Current baseline (2026-12-06): generated checkers now use Logos `c88e4c2d`,
+> Ethos `604726b5` (on Ethos `main`) and Lean 4.36.0, split runtime from verification, and seed
 > CPC checker invariants by default. The historical measurements and requests
 > below predate that update. See the [current limitations](limitations.md)
 > for remaining obligations.
@@ -83,9 +83,8 @@ Then, in order:
    cost, and still the right thing to do before anyone tries to share theory
    proofs between two checkers. It is below the others here only because it is
    the largest and unblocks nothing that is currently blocking.
-6. **Item 4 — generated `cmdTranslationOk`.** Worth doing when a second
-   consumer actually hits the hand-maintained table; Eudaimonia seeds the
-   generic version and has not yet.
+6. **Item 4 — generated `cmdTranslationOk`.** Delivered upstream (Logos
+   #542); what remains is adopting it here, which is TODO work, not a request.
 7. **Item 7 — conjoin in `SmtTerm`, not in the user's `Term`.** The last of the
    `and` dependency, and the only item that would *empty* the signature contract
    rather than shorten it: a calculus would declare no operators at all. It sits
@@ -313,7 +312,17 @@ SMT translation are all unchanged — the checker core never uses the nil. Only
 `:list`-premise rules do. So the diagnostic is conditional, not a blanket
 requirement that `and` carry a nil.
 
-## 4. Generate `cmdTranslationOk` per rule
+## 4. Generate `cmdTranslationOk` per rule — **delivered upstream, not yet adopted here** (Logos #542)
+
+**Update, 2026-12-06.** ethos-eoc now emits `CmdTranslation.lean`: the
+translation side conditions of a proof, with what each rule asks of its
+arguments inferred from the types the rule declares and from
+`define-rule <rule> :args (...)` in the `.eos`. Logos `c88e4c2d` builds
+`cmdTranslationOk` from it. Generated checkers here install the file from the
+pinned compiler but still state the generic conditions in
+`TranslationChecks.lean`; adopting the generated ones is a TODO item. The
+original request follows.
+
 
 Same as `modularity.md` TODO 1, seen from this side. `Cpc/Proofs/Assumptions.lean`
 is a 257-line hand-maintained table naming 32 rules, and it is the only

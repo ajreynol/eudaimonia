@@ -209,12 +209,12 @@ class LayoutTests(unittest.TestCase):
         # file writes without changing a compiler pin or requiring the network.
         fixtures = self.work / "downloads"
         fixtures.mkdir()
-        smt = (self.tool / "examples/hello/smt.eos").read_bytes() + b"\n; fixture\n"
+        smt = (self.tool / "defs/smt.eos").read_bytes() + b"\n; fixture\n"
         cpc_semantics = (self.tool / "examples/cpc/Cpc.eos").read_bytes()
-        original_smt = (self.tool / "examples/cpc/smt.eos").read_bytes()
+        original_smt = (self.tool / "defs/smt.eos").read_bytes()
         pin_only = self.invoke(self.tool / "bump-eoc.sh", "--commit", "b" * 40)
         self.assertEqual(pin_only.returncode, 0, pin_only.stdout + pin_only.stderr)
-        self.assertEqual(original_smt, (self.tool / "examples/cpc/smt.eos").read_bytes())
+        self.assertEqual(original_smt, (self.tool / "defs/smt.eos").read_bytes())
         self.assertEqual(cpc_semantics, (self.tool / "examples/cpc/Cpc.eos").read_bytes())
         (fixtures / "smt.eos").write_bytes(smt)
         shutil.copyfile(self.tool / "examples/cpc/Cpc.eos", fixtures / "development-cpc.eos")
@@ -237,9 +237,9 @@ class LayoutTests(unittest.TestCase):
                  "LAYOUT_DOWNLOADS": str(fixtures)},
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for spec in ("hello", "scoped", "cpc"):
-            self.assertEqual((self.tool / "examples" / spec / "smt.eos").read_bytes(), smt)
-        digest = hashlib.md5((ROOT / "new_checker/examples/hello/smt.eos").read_bytes()).hexdigest()
+        self.assertEqual((self.tool / "defs/smt.eos").read_bytes(), smt)
+        self.assertEqual(sorted(self.tool.glob("examples/*/smt.eos")), [])
+        digest = hashlib.md5((ROOT / "new_checker/defs/smt.eos").read_bytes()).hexdigest()
         self.assertIn(digest, (self.tool / "new-checker.sh").read_text())
         self.assertIn(digest, (self.tool / "templates/install/install-sig.sh.in").read_text())
         self.assertIn(commit, (self.tool / "templates/install/get-eo-compiler.sh.in").read_text())

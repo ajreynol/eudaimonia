@@ -1,0 +1,7 @@
+module
+
+-- **GENERATED.** Replaced when the signature is installed: the translation side
+-- conditions ethos-eoc compiles for each rule (`__eo_translatable_*`). Nothing
+-- reads it yet; `TranslationChecks.lean` states its own, generic conditions.
+public import @CALCULUS@.SmtTranslate
+import all @CALCULUS@.SmtTranslate

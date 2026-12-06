@@ -29,13 +29,16 @@ Options:
   --checker NAME        the checker: the generated directory, the Lake package,
                         and, lowercased, the executable it builds
   --calculus NAME       the calculus: the Lean library under it
-  --spec DIR            a directory holding all three of the below, named by
-                        convention: <CALCULUS>.eo, <CALCULUS>.eos and smt.eos.
-                        A file missing from it is a stub, and any of the three
+  --spec DIR            a directory holding the files below, named by
+                        convention: <CALCULUS>.eo, <CALCULUS>.eos and, only if
+                        it differs from the default, smt.eos. A file missing
+                        from it is a stub or the default, and any of the
                         options below overrides what it found
   --signature PATH      the Eunoia signature (.eo) to copy in
   --semantics PATH      the semantics of that signature (.eos) to copy in
-  --smt-semantics PATH  the SMT-LIB semantics it is written against (.eos)
+  --smt-semantics PATH  the SMT-LIB semantics it is written against (.eos).
+                        Default: new_checker/defs/smt.eos, the Logos snapshot
+                        the seeded proofs are stated against
   --toolchain VERSION   the Lean toolchain the project pins
   --out DIR             where to write the project, as DIR/<CHECKER>
                         (default: new_checker/checkers/)
@@ -302,6 +305,13 @@ if [ -z "${MINI_RULES}" ] && [ -n "${SPEC_DIR}" ] && [ -f "${SPEC_DIR}/mini-rule
   MINI_RULES="$(tr '\n' ' ' < "${SPEC_DIR}/mini-rules" | tr -s ' ')"
 fi
 
+# The SMT-LIB semantics is the same for every calculus over ordinary SMT-LIB,
+# so one snapshot of Logos's is kept, in defs/, and every run gets it unless a
+# specification or --smt-semantics supplies another. A checker that wants the
+# compiler's own fixture instead deletes install/defs/smt.eos; the install
+# falls back to it.
+SMT_SEMANTICS="${SMT_SEMANTICS:-${tool_root}/defs/smt.eos}"
+
 for named in "${SIGNATURE}" "${SEMANTICS}" "${SMT_SEMANTICS}"; do
   [ -z "${named}" ] || [ -f "${named}" ] || {
     echo "error: ${named} not found." >&2
@@ -321,7 +331,7 @@ rel() {
 # The digest of the SMT-LIB semantics Logos is verified against, so a generated
 # checker can tell whether the one it was given is that file unmodified. If it
 # is, results Logos proves about SMT-LIB itself are candidates to reuse.
-LOGOS_SMT_DIGEST="64b8b9bb111b25f4d0ff8b65715a3aa4"
+LOGOS_SMT_DIGEST="97fc216b670eaa5d69c22bc98e7aca5a"
 
 # Where a generated checker points for the documentation that is not its own.
 # Anything that describes checkers in general -- the anatomy, the design
@@ -557,7 +567,7 @@ if [ "${MINI}" = "yes" ]; then
     "[[lean_lib]]" \
     "name = \"${MINI_CALC}\"" \
     "roots = []" \
-    "globs = [\"${MINI_CALC}\", \"${MINI_CALC}.${CHECKER}\", \"${MINI_CALC}.${CHECKER}Term\", \"${MINI_CALC}.${CHECKER}TermOrder\", \"${MINI_CALC}.SmtEval\", \"${MINI_CALC}.SmtSyntax\", \"${MINI_CALC}.SmtTyping\", \"${MINI_CALC}.SmtTranslate\", \"${MINI_CALC}.TranslationChecks\"]" \
+    "globs = [\"${MINI_CALC}\", \"${MINI_CALC}.${CHECKER}\", \"${MINI_CALC}.${CHECKER}Term\", \"${MINI_CALC}.${CHECKER}TermOrder\", \"${MINI_CALC}.SmtEval\", \"${MINI_CALC}.SmtSyntax\", \"${MINI_CALC}.SmtTyping\", \"${MINI_CALC}.SmtTranslate\", \"${MINI_CALC}.CmdTranslation\", \"${MINI_CALC}.TranslationChecks\"]" \
     "allowImportAll = true" \
     "")"
   MINI_TARGET=", \"${MINI_CALC}\""
@@ -611,7 +621,7 @@ render eunoia/Parser/Datatypes.lean.in "${DEST}/${FORMAT}/Parser/Datatypes.lean"
 render pkg/SmtEval.lean.in        "${DEST}/${CALCULUS}/SmtEval.lean"
 render pkg/Term.lean.in           "${DEST}/${CALCULUS}/${CHECKER}Term.lean"
 render pkg/TermOrder.lean.in      "${DEST}/${CALCULUS}/${CHECKER}TermOrder.lean"
-for module in SmtReal SmtSyntax SmtTyping SmtTranslate TranslationChecks; do
+for module in SmtReal SmtSyntax SmtTyping SmtTranslate CmdTranslation TranslationChecks; do
   render "pkg/${module}.lean.in" "${DEST}/${CALCULUS}/${module}.lean"
 done
 render pkg/SmtModelDefs.lean.in   "${DEST}/${CALCULUS}/SmtModelDefs.lean"
@@ -693,6 +703,7 @@ if [ "${MINI}" = "yes" ]; then
     "pkg/SmtSyntax.lean.in:SmtSyntax.lean" \
     "pkg/SmtTyping.lean.in:SmtTyping.lean" \
     "pkg/SmtTranslate.lean.in:SmtTranslate.lean" \
+    "pkg/CmdTranslation.lean.in:CmdTranslation.lean" \
     "pkg/TranslationChecks.lean.in:TranslationChecks.lean" \
     "pkg/SmtModelDefs.lean.in:SmtModelDefs.lean" \
     "pkg/SmtValueOrder.lean.in:SmtValueOrder.lean" \
@@ -779,7 +790,6 @@ if [ "${DUMMY_RULE}" = "yes" ] && [ -z "${SIGNATURE}" ] && [ -z "${SEMANTICS}" ]
   # every verdict. The point is that a new calculus begins from something that
   # compiles and runs, so the first thing to do is change a working checker
   # rather than fill in blanks.
-  SMT_SEMANTICS="${SMT_SEMANTICS:-${tool_root}/examples/hello/smt.eos}"
   render starter/signature.eo.in   "${DEST}/install/defs/${CALCULUS}.eo"
   render starter/semantics.eos.in  "${DEST}/install/defs/${CALCULUS}.eos"
   echo "    $(rel "${DEST}/install/defs/${CALCULUS}.eo")  (starter, one rule)"

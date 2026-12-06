@@ -1,7 +1,7 @@
 # Roadmap
 
-> Current baseline (2026-11-17): generated checkers now use Logos `cf187429`,
-> Ethos `947c5cdb` and Lean 4.34.0, split runtime from verification, and seed
+> Current baseline (2026-12-06): generated checkers now use Logos `c88e4c2d`,
+> Ethos `604726b5` (on Ethos `main`) and Lean 4.36.0, split runtime from verification, and seed
 > CPC checker invariants by default. The historical measurements and requests
 > below predate that update. See the [current limitations](docs/limitations.md)
 > for remaining obligations.
@@ -383,6 +383,13 @@ packages. From inside, the maintainer can say what the diff *means*:
       separate regression proof covers `incomplete` genuinely — a sort
       constructor applied to a sort, which the formalization has no counterpart
       for, the same case Logos uses.
+- [ ] **Adopt the generated `CmdTranslation.lean`.** ethos-eoc emits it as of
+      the 2026-12-06 baseline and the installer installs it, but
+      `TranslationChecks.lean` still states generic conditions. Logos
+      `c88e4c2d` builds `cmdTranslationOk` from it; doing the same here means
+      changing `TranslationChecks`, its `Decidable` instances in `ApiChecks`,
+      and the two `push_assume` steps of the seeded `Proofs/Checker.lean`
+      (Logos #542). It supersedes the item below.
 - [ ] **Strengthen `cmdTranslationOk` per rule as proofs are written.** Cpc's
       257-line version names 32 rules because some need more than "the
       arguments translate", and which kind a rule needs is discovered while
@@ -672,35 +679,12 @@ Merged upstream 2026-08-30. What it bought, applied here:
       `sorry` rules and names what is left. Textual and instant, and it counts
       what is in the files rather than what has been built, so a proof counts as
       soon as it is written.
-- [ ] **Decide whether to move the anoieu pin, which is now coupled to the
-      README.** `ANOIEU_REV` is `dc2c613` (2026-08-31), **209 commits** behind
-      anoieu's head as of 2026-09-20, and two things have moved under it since:
-
-      * **the checker's path** — `tools/policy_check.py` at the pin,
-        `scripts/policy_check.py` on their main since 2026-09-15. Handled:
-        `.github/workflows/anoieu.yml` now looks in both and fails with a named
-        error rather than "No such file or directory" if it moves again.
-      * **the policy page itself** — it left anoieu for kanon on 2026-09-15,
-        and the checker's required URL moved with it: `POLICY_URL =
-        "ajreynol/anoieu"` at the pin, `POLICY_REPO = "ajreynol/kanon"` at
-        head. So the pinned checker *requires* a declaration naming anoieu,
-        and the page it names is gone. **The pin and the maintenance note are
-        coupled** the way `ETHOS_VERSION` and `smt.eos` are.
-
-      The note is currently written to satisfy both and to say why it reads
-      oddly — it links kanon, which is where the page is, and names anoieu,
-      which is what the pinned checker asks for. Verified: 0 failures under
-      *both* the pinned checker and anoieu's head checker.
-
-      What a person decides: whether to bump. It is not a link fix. It moves
-      this repository onto a long run of policy it has never been held to — 191
-      commits to the `154228a` candidate, 209 to their head — and anoieu asks
-      that a pin only move to a commit where their CI is green, which is a
-      judgement about their tree that nothing here can make.
-      [`docs/maintenance.md`](docs/maintenance.md) carries what has been
-      established about `154228a` and the pin-or-contract choice that comes
-      first.
-
+- [x] **Move off the anoieu pin** — done, 2026-12-06. The maintainer chose the
+      contract form: `.github/workflows/anoieu.yml` calls anoieu's shared
+      workflow at `main` with policy version 1, replacing the pin `dc2c613`
+      (2026-08-31) that kanon's 2026-12-05 report card flagged. The contract-1
+      checker reported 0 failures on this tree before the switch.
+      [`docs/maintenance.md`](docs/maintenance.md) records the decision.
 - [ ] **Size reporting**: Logos's `scripts/cpc-loc-summary.py` sizes the
       specification, the checker, the parser and the proof separately, which is
       how the shape of the development stays legible.

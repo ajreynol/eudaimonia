@@ -62,7 +62,7 @@ wget or curl.
 USAGE
 }
 
-# The compiler selected by Logos at cf18742973861b3718d04c5f25775448098ff474.
+# The compiler selected by Logos at c88e4c2d16e9e5da9c5a234552a259092a669219.
 # Pinned builds are reproducible. --tip resolves a branch to a concrete commit
 # and records it, but the next tip build may resolve to a different commit.
 # The driver interface is checked before building.
@@ -71,13 +71,13 @@ DEV_MODE=0
 
 ETHOS_BRANCH="main"
 
-# The compiler used by Logos at cf18742973861b3718d04c5f25775448098ff474.
+# The compiler used by Logos at c88e4c2d16e9e5da9c5a234552a259092a669219.
 #
 # This is not an arbitrary choice of pin. install/defs/smt.eos is a snapshot of
 # Logos's install/defs/smt.eos, tested with this compiler. The semantics format
 # can change, so moving the pin requires reviewing compatibility and running
 # the generator suite. bump-eoc.sh preserves both Logos semantics snapshots.
-ETHOS_VERSION="947c5cdb4d847aa05cf1fce8f4cb8386bcf99d72"
+ETHOS_VERSION="604726b5e21c392daf3b5002d58a5d48ae121251"
 # ---------------------------------------------------------------------------
 
 # The driver options the pin has to provide. See the note above.

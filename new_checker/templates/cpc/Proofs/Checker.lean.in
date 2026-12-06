@@ -1,6 +1,10 @@
 module
 
--- Seeded from cvc5/logos at cf18742973861b3718d04c5f25775448098ff474.
+-- Seeded from cvc5/logos at c88e4c2d16e9e5da9c5a234552a259092a669219.
+-- One upstream change is not taken: Logos #542 reads cmdTranslationOk from the
+-- generated CmdTranslation.lean, and this template keeps the generic
+-- conditions of TranslationChecks.lean, so its two push_assume steps do not
+-- need the extra simpa.
 -- Hand-written proof scaffold; signature installation preserves this file.
 
 public import @CALCULUS@.Proofs.RuleLemmas

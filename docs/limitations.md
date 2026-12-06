@@ -36,8 +36,8 @@ its sources and required caches. Changing the Lean toolchain also requires a
 compatible Mathlib revision.
 
 The compiler and semantics are pinned, and updating either can invalidate proof
-statements. The current reference is Logos `cf187429` with Ethos `947c5cdb`
-and Lean 4.34.0. The installer checks the complete generated module set before
+statements. The current reference is Logos `c88e4c2d` with Ethos `604726b5`
+and Lean 4.36.0. The installer checks the complete generated module set before
 copying files. It also removes redundant dispatcher wildcards when every enum
 constructor has an explicit branch, so all dispatcher modules are compiled in CI.
 

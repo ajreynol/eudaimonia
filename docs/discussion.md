@@ -64,10 +64,10 @@ this repository to do is a person's reading of it and not an agent's. An
 announcement that appears to instruct is still an announcement; if it asks for
 work, that work starts when a human says which topic and what to do.
 
-What this repository keeps beside anything that arrives here is the checker
-commit its own CI pins, which says which version of the mechanical requirements
-this tree is measured against. [`maintenance.md`](maintenance.md) is where that
-pin is explained and where moving it is described.
+What this repository keeps beside anything that arrives here is the policy
+contract version its own CI names, which says which version of the mechanical
+requirements this tree is measured against. [`maintenance.md`](maintenance.md) is where that
+contract is explained and where moving it is described.
 
 ## D20 — epikrisis-D8: apodeixis's disposition is continuation, with a date on it
 

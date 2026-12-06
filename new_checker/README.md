@@ -12,7 +12,8 @@ From this directory:
 ./run-ci.sh
 ```
 
-`config.sh` supplies defaults; command-line options override them. `templates/`
+`defs/smt.eos` is the SMT-LIB semantics every run gets unless told otherwise:
+one snapshot of Logos's, shared by all the examples. `config.sh` supplies defaults; command-line options override them. `templates/`
 holds the generated files and `examples/` holds worked specifications and their
 regression proofs. Output defaults to `checkers/` beside this file and is ignored
 by git. Relative input paths and `--out` are resolved from the caller's working

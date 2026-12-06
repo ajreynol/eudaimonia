@@ -20,7 +20,7 @@ allowImportAll = true
 [[lean_lib]]
 name = "@CALCULUS@"
 roots = []
-globs = ["@CALCULUS@", "@CALCULUS@.@CHECKER@", "@CALCULUS@.@CHECKER@Term", "@CALCULUS@.@CHECKER@TermOrder", "@CALCULUS@.Parser", "@CALCULUS@.SmtEval", "@CALCULUS@.SmtSyntax", "@CALCULUS@.SmtTyping", "@CALCULUS@.SmtTranslate", "@CALCULUS@.TranslationChecks", "@CALCULUS@.Api", "@CALCULUS@.Diagnostics"]
+globs = ["@CALCULUS@", "@CALCULUS@.@CHECKER@", "@CALCULUS@.@CHECKER@Term", "@CALCULUS@.@CHECKER@TermOrder", "@CALCULUS@.Parser", "@CALCULUS@.SmtEval", "@CALCULUS@.SmtSyntax", "@CALCULUS@.SmtTyping", "@CALCULUS@.SmtTranslate", "@CALCULUS@.CmdTranslation", "@CALCULUS@.TranslationChecks", "@CALCULUS@.Api", "@CALCULUS@.Diagnostics"]
 allowImportAll = true
 
 @MINI_LIB@# The checker: the executable that reads a proof and reports a verdict.

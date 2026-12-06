@@ -124,4 +124,4 @@ FORMAT="Eunoia"
 THEOREMS="all"
 
 # The Lean toolchain the generated project pins.
-TOOLCHAIN="leanprover/lean4:v4.34.0"
+TOOLCHAIN="leanprover/lean4:v4.36.0"

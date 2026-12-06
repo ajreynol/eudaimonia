@@ -240,7 +240,10 @@ new_checker/new-checker.sh --checker Demo --calculus Lra \
 ```
 
 A specification is three files, and `--spec` names them at once by convention
-(`<Calculus>.eo`, `<Calculus>.eos`, `smt.eos`). A signature may be a tree of
+(`<Calculus>.eo`, `<Calculus>.eos`, `smt.eos`). The third is the same for every
+calculus over ordinary SMT-LIB, so one Logos snapshot of it is kept, in
+`new_checker/defs/smt.eos`, and is the default; a specification carries its own
+only to change it. A signature may be a tree of
 `(include ...)`s laid out however its author chose; the whole closure is copied
 in, structure intact. `new_checker/examples/cpc` is a worked specification — a
 snapshot of what Logos compiles — so the generator can be pointed at something
@@ -337,7 +340,8 @@ try something, not the default.
 
 The compiler pin, semantics snapshots, generated module layout, and proof
 templates must be reviewed together. The current snapshots are Logos's
-`install/defs/{Cpc.eos,smt.eos}` at the revision recorded under Status.
+`install/defs/{Cpc.eos,smt.eos}` at the revision recorded under Status, kept as
+`new_checker/examples/cpc/Cpc.eos` and `new_checker/defs/smt.eos`.
 
 `scripts/bump-eoc.sh` advances the compiler while preserving both Logos
 semantics snapshots. `--refresh-smt` explicitly selects the compiler's SMT
@@ -426,7 +430,7 @@ scripts/run-ci.sh
 proofs get the verdicts they should, ethos agrees with all of them, and
 reinstalling from the signature reproduces the package byte-for-byte.
 
-CPC is also where `--mini` earns its keep. 614 compiled rules take minutes to build, which
+CPC is also where `--mini` earns its keep. 630 compiled rules take minutes to build, which
 makes developing a proof about the checker painful, so adding `--mini` to that
 first command generates `CpcMini` alongside `Cpc` — the same signature cut to
 the five rules in `new_checker/examples/cpc/mini-rules`, no parser, filled in by
@@ -489,10 +493,10 @@ generator.
 
 ## Status
 
-The reference baseline is [Logos `cf187429`](https://github.com/cvc5/logos/tree/cf18742973861b3718d04c5f25775448098ff474),
-with Ethos `947c5cdb4d847aa05cf1fce8f4cb8386bcf99d72` and Lean 4.34.0.
-The CPC example contains 616 rule declarations and compiles to 614 rules
-(`trust` and `beta-reduce` are omitted). Its signature and both semantics snapshots
+The reference baseline is [Logos `c88e4c2d`](https://github.com/cvc5/logos/tree/c88e4c2d16e9e5da9c5a234552a259092a669219),
+with Ethos `604726b5e21c392daf3b5002d58a5d48ae121251` (on Ethos `main`) and Lean 4.36.0.
+The CPC example contains 631 rule declarations and compiles to 630 rules
+(`trust` is omitted). Its signature and both semantics snapshots
 come from that Logos revision; the semantics are maintained in Logos.
 
 The generated compiler interface includes `LogosTermOrder` (renamed for the
@@ -518,12 +522,12 @@ This repository is part of the **Eunoia ecosystem** and follows its shared
 repository policy, `docs/policy.md`, kept by
 [kanon](https://github.com/ajreynol/kanon/blob/main/docs/policy.md).
 
-The `anoieu / policy` check here takes the **pinned** form rather than anoieu's
-versioned contract: [`.github/workflows/anoieu.yml`](.github/workflows/anoieu.yml)
-names a commit of `ajreynol/anoieu`, so nothing this check decides moves until a
-person moves that pin. The pin predates the policy's current home and the
-checker at it asks for a declaration naming anoieu, which is why both names are
-above; [`docs/maintenance.md`](docs/maintenance.md) says what moving it takes.
+The `anoieu / policy` check here takes anoieu's **versioned contract**, policy
+version 1: [`.github/workflows/anoieu.yml`](.github/workflows/anoieu.yml) calls
+the shared workflow at anoieu's `main`. The obligations are fixed by the
+contract and the checker that enforces them moves with anoieu, so a red build
+can follow a change there with nothing committed here;
+[`docs/maintenance.md`](docs/maintenance.md) says why.
 
 **Eudaimonia is written by an AI agent under human supervision.** An assistant
 does the work — the scripts, the templates, the Lean, the documentation and the

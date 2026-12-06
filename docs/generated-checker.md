@@ -135,7 +135,7 @@ not establish soundness.
 | `--out DIR` | where the project is written, as `DIR/<Checker>`. Defaults to `new_checker/checkers/` in this repository, which is not kept in git |
 | `--into DIR` | write the project into `DIR` itself: an existing directory holding nothing but `.git` and a licence, such as a repository just created for it. Nothing in it is deleted. Not with `--out`, `--force` or `--clobber` |
 | `--signature` / `--semantics` / `--smt-semantics` | `install/defs/*` |
-| `--spec DIR` | all three of the above at once, plus `test/` → `test/regress/`, `mini-rules` → `MINI_RULES`, and `profile` → `install/defs/profile.conf` |
+| `--spec DIR` | all three of the above at once (`smt.eos` only when it differs from the default, `new_checker/defs/smt.eos`), plus `test/` → `test/regress/`, `mini-rules` → `MINI_RULES`, and `profile` → `install/defs/profile.conf` |
 | `--dummy-rule` | with no signature given, a **working** starter instead of commented stubs: a one-rule signature, its semantics, and five regression proofs covering every verdict |
 | `--[no-]cpc-invariants` | seed CPC invariants, rule contract and checker proofs (default: enabled) |
 | `--mini` | `<Calculus>Mini.lean`, `<Calculus>Mini/`, and a second `lean_lib`. For a calculus large enough to have a build-time problem; see below |
