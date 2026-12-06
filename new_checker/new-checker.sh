@@ -37,7 +37,13 @@ Options:
   --semantics PATH      the semantics of that signature (.eos) to copy in
   --smt-semantics PATH  the SMT-LIB semantics it is written against (.eos)
   --toolchain VERSION   the Lean toolchain the project pins
-  --out DIR             where to write the project (default: new_checker/checkers/)
+  --out DIR             where to write the project, as DIR/<CHECKER>
+                        (default: new_checker/checkers/)
+  --into DIR            write the project into DIR itself, which must already
+                        exist: an empty directory, or a fresh repository holding
+                        nothing but .git and a licence. Nothing in it is
+                        deleted. Use this to fill a repository you have just
+                        created. Not with --out, --force or --clobber
 
  The calculus profile -- high-level facts about the calculus that decide what
  the generated checker needs, what it must prove, and what it can inherit. Each
@@ -97,6 +103,7 @@ Examples:
   new_checker/new-checker.sh --checker Demo --calculus Lra
   new_checker/new-checker.sh --calculus Lra --signature ~/sigs/Lra.eo
   new_checker/new-checker.sh --checker Demo --out ~/demo
+  new_checker/new-checker.sh --checker Demo --calculus Lra --dummy-rule --into ~/my-checker
   new_checker/new-checker.sh --checker Logos --calculus Cpc --spec new_checker/examples/cpc
 USAGE
 }
@@ -122,6 +129,7 @@ SEMANTICS=""
 SMT_SEMANTICS=""
 TOOLCHAIN=""
 OUT_DIR=""
+INTO_DIR=""
 SPEC_DIR=""
 PROFILE_SCOPES="${PROFILE_SCOPES:-yes}"
 PROFILE_LIST_PREMISES="${PROFILE_LIST_PREMISES:-yes}"
@@ -158,6 +166,8 @@ while [ $# -gt 0 ]; do
     --toolchain=*) TOOLCHAIN="${1#*=}"; shift ;;
     --out) OUT_DIR="${2:?--out requires a value}"; shift 2 ;;
     --out=*) OUT_DIR="${1#*=}"; shift ;;
+    --into) INTO_DIR="${2:?--into requires a value}"; shift 2 ;;
+    --into=*) INTO_DIR="${1#*=}"; shift ;;
     --scopes) PROFILE_SCOPES=yes; shift ;;
     --no-scopes) PROFILE_SCOPES=no; shift ;;
     --list-premises) PROFILE_LIST_PREMISES=yes; shift ;;
@@ -199,6 +209,7 @@ SIGNATURE="$(expand_tilde "${SIGNATURE}")"
 SEMANTICS="$(expand_tilde "${SEMANTICS}")"
 SMT_SEMANTICS="$(expand_tilde "${SMT_SEMANTICS}")"
 OUT_DIR="$(expand_tilde "${OUT_DIR}")"
+INTO_DIR="$(expand_tilde "${INTO_DIR}")"
 SPEC_DIR="$(expand_tilde "${SPEC_DIR}")"
 
 # Both names become Lean names, and the checker also becomes a directory, so
@@ -322,11 +333,48 @@ EUDAIMONIA="https://github.com/ajreynol/eudaimonia"
 EXE="$(printf '%s' "${CHECKER}" | tr '[:upper:]' '[:lower:]')"
 CALCLOWER="$(printf '%s' "${CALCULUS}" | tr '[:upper:]' '[:lower:]')"
 MINI_CALC="${CALCULUS}Mini"
-# checkers/ here unless told otherwise; see the note on --out in config.sh.
-OUT_DIR="${OUT_DIR:-${tool_root}/checkers}"
-DEST="${OUT_DIR}/${CHECKER}"
+if [ -n "${INTO_DIR}" ]; then
+  # --into names the project directory itself, and the directory is the user's:
+  # typically a repository they have just created. So it must exist, nothing in
+  # it is deleted, and it may hold only what a freshly created repository does
+  # and this run will not write -- .git and a licence. Anything else is refused
+  # by name before a file is written, rather than overwritten or merged into.
+  if [ -n "${OUT_DIR}" ] || [ "${FORCE}" = "1" ]; then
+    echo "error: --into names the project directory itself, so it cannot be" >&2
+    echo "combined with --out, --force or --clobber." >&2
+    exit 2
+  fi
+  [ -d "${INTO_DIR}" ] || {
+    echo "error: --into directory ${INTO_DIR} does not exist. Create it first" >&2
+    echo "(mkdir, or git init), or use --out to have a new directory made." >&2
+    exit 1
+  }
+  INTO_DIR="$(cd "${INTO_DIR}" && pwd)"
+  blocking=()
+  for entry in "${INTO_DIR}"/* "${INTO_DIR}"/.[!.]* "${INTO_DIR}"/..?*; do
+    [ -e "${entry}" ] || [ -L "${entry}" ] || continue
+    case "$(basename "${entry}")" in
+      .git|LICENSE|LICENSE.*|LICENCE|LICENCE.*|COPYING|COPYING.*) ;;
+      *) blocking+=("$(basename "${entry}")") ;;
+    esac
+  done
+  if [ "${#blocking[@]}" -gt 0 ]; then
+    echo "error: --into ${INTO_DIR} is not empty. It holds:" >&2
+    printf '  %s\n' "${blocking[@]}" >&2
+    echo >&2
+    echo "Only .git and a licence may be there already, so that nothing of yours" >&2
+    echo "is overwritten. A README.md or .gitignore from creating the repository" >&2
+    echo "can be removed (git rm) and is written again by this run." >&2
+    exit 1
+  fi
+  DEST="${INTO_DIR}"
+else
+  # checkers/ here unless told otherwise; see the note on --out in config.sh.
+  OUT_DIR="${OUT_DIR:-${tool_root}/checkers}"
+  DEST="${OUT_DIR}/${CHECKER}"
+fi
 
-if [ -d "${DEST}" ] && [ "${FORCE}" = "0" ] && [ "${CLOBBER}" = "0" ]; then
+if [ -z "${INTO_DIR}" ] && [ -d "${DEST}" ] && [ "${FORCE}" = "0" ] && [ "${CLOBBER}" = "0" ]; then
   echo "error: ${DEST} already exists. Pass --force to regenerate it." >&2
   exit 1
 fi
@@ -336,9 +384,15 @@ fi
 # put back -- discharged rule proofs above all -- so it refuses rather than
 # deleting them, and says what it found. Refreshing the *calculus* of an
 # existing checker is its own installer's job, not this script's.
-if [ -d "${DEST}" ] && [ "${CLOBBER}" = "0" ]; then
+if [ -z "${INTO_DIR}" ] && [ -d "${DEST}" ] && [ "${CLOBBER}" = "0" ]; then
   at_risk=()
-  rules="$(find "${DEST}/${CALCULUS}/Proofs/Rules" -name '*.lean' 2>/dev/null | wc -l | tr -d ' ')"
+  # Guarded rather than piped blind: under pipefail a find over a directory that
+  # does not exist fails the pipeline, and set -e then exited here silently --
+  # which is every --force over a directory with no rule proofs yet.
+  rules=0
+  if [ -d "${DEST}/${CALCULUS}/Proofs/Rules" ]; then
+    rules="$(find "${DEST}/${CALCULUS}/Proofs/Rules" -name '*.lean' | wc -l | tr -d ' ')"
+  fi
   [ "${rules}" = "0" ] || at_risk+=("${rules} rule proof(s) under ${CALCULUS}/Proofs/Rules/")
   [ ! -d "${DEST}/.git" ] || at_risk+=("a git repository")
   if [ "${#at_risk[@]}" -gt 0 ]; then
@@ -353,6 +407,7 @@ if [ -d "${DEST}" ] && [ "${CLOBBER}" = "0" ]; then
     echo "  cd $(rel "${DEST}") && install/install-${CALCLOWER}.sh" >&2
     echo >&2
     echo "To start over anyway and lose the above, pass --clobber." >&2
+    echo "To fill a repository you have just created, use --into DIR instead." >&2
     exit 1
   fi
 fi
@@ -486,7 +541,9 @@ echo "    directory   ${DEST}"
 echo "    executable  ${EXE}"
 echo "    toolchain   ${TOOLCHAIN}"
 
-rm -rf "${DEST}"
+# --into writes into a directory that is the user's and was checked to hold
+# nothing this run writes, so it is never deleted.
+[ -n "${INTO_DIR}" ] || rm -rf "${DEST}"
 mkdir -p "${DEST}/${CALCULUS}/Proofs/Rules" "${DEST}/${CALCULUS}/Proofs/RuleSupport" "${DEST}/${CALCULUS}/Proofs/Invariants" \
          "${DEST}/install/defs" "${DEST}/${FORMAT}" \
          "${DEST}/scripts" "${DEST}/docs" "${DEST}/test/regress" \
@@ -529,6 +586,10 @@ cp "${templates_dir}/licenses/lean-smt-AUTHORS" "${templates_dir}/licenses/lean-
 render Main.lean.in       "${DEST}/Main.lean"
 render Root.lean.in       "${DEST}/${CALCULUS}.lean"
 render README.md.in       "${DEST}/README.md"
+# Instructions for coding agents. AGENTS.md is read by most of them; CLAUDE.md
+# is what Claude Code reads, and imports it rather than repeating it.
+render AGENTS.md.in       "${DEST}/AGENTS.md"
+printf '@AGENTS.md\n' > "${DEST}/CLAUDE.md"
 
 # The package, in the layout Logos's install/install-cpc.sh produces: the
 # modules the signature compiler writes, and the hand-written ones it leaves
@@ -810,6 +871,15 @@ else
   MINI_HINT=""
 fi
 
+GIT_HINT=""
+if [ -d "${DEST}/.git" ]; then
+  GIT_HINT="
+Nothing has been committed. To record the generated project:
+
+  git -C $(rel "${DEST}") add -A && git -C $(rel "${DEST}") commit -m \"Generate ${CHECKER}\"
+"
+fi
+
 cat <<DONE
 
 ==> Done.
@@ -824,7 +894,7 @@ To prepare the optional verification environment and build the soundness scaffol
 
 Checker invariants initialized from CPC: ${CPC_INVARIANTS}.
 Rule proofs and semantic bridge obligations still need to be discharged.
-${MINI_HINT}
+${MINI_HINT}${GIT_HINT}
 
 See its README.md, docs/development.md and install/README.md.
 DONE

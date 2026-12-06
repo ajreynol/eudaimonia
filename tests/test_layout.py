@@ -100,6 +100,66 @@ class LayoutTests(unittest.TestCase):
                     self.assertIn("import LogicMini.Proofs.CheckerState", mini)
                     self.assertNotIn("import Logic.", mini)
 
+    def test_force_reports_what_it_refuses_and_regenerates_otherwise(self):
+        generator = self.tool / "new-checker.sh"
+        common = ["--calculus", "Logic", "--dummy-rule", "--out", "out", "--force"]
+        # An existing directory with no rule proofs yet used to make --force
+        # exit 1 with no message: the proof count was a find over a missing
+        # directory, and pipefail plus set -e ended the script there.
+        (self.work / "out/Empty").mkdir(parents=True)
+        result = self.invoke(generator, "--checker", "Empty", *common)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.work / "out/Empty/lakefile.toml").is_file())
+
+        (self.work / "out/Repo/.git").mkdir(parents=True)
+        result = self.invoke(generator, "--checker", "Repo", *common)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("a git repository", result.stderr)
+        self.assertIn("--into", result.stderr)
+        self.assertTrue((self.work / "out/Repo/.git").is_dir())
+
+    def test_into_fills_a_fresh_repository_and_deletes_nothing(self):
+        generator = self.tool / "new-checker.sh"
+        repo = self.work / "my repo"
+        (repo / ".git").mkdir(parents=True)
+        (repo / ".git/marker").write_text("kept")
+        (repo / "LICENSE").write_text("kept")
+        result = self.invoke(generator, "--checker", "Mine", "--calculus", "Logic",
+                             "--dummy-rule", "--into", "my repo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((repo / "lakefile.toml").is_file())
+        self.assertTrue((repo / "install/defs/Logic.eo").is_file())
+        self.assertFalse((repo / "Mine").exists())
+        self.assertEqual((repo / ".git/marker").read_text(), "kept")
+        self.assertEqual((repo / "LICENSE").read_text(), "kept")
+        self.assertIn("Nothing has been committed", result.stdout)
+        agents = (repo / "AGENTS.md").read_text()
+        self.assertIn("install/install-logic.sh", agents)
+        self.assertNotRegex(agents, r"@[A-Z_]+@")
+        self.assertEqual((repo / "CLAUDE.md").read_text(), "@AGENTS.md\n")
+
+        crowded = self.work / "crowded"
+        crowded.mkdir()
+        (crowded / "README.md").write_text("mine")
+        result = self.invoke(generator, "--checker", "Mine", "--calculus", "Logic",
+                             "--into", "crowded")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("README.md", result.stderr)
+        self.assertEqual((crowded / "README.md").read_text(), "mine")
+        self.assertEqual(sorted(p.name for p in crowded.iterdir()), ["README.md"])
+
+        for extra in (["--out", "x"], ["--force"], ["--clobber"]):
+            with self.subTest(extra=extra):
+                result = self.invoke(generator, "--checker", "Mine", "--calculus", "Logic",
+                                     "--into", "my repo", *extra)
+                self.assertEqual(result.returncode, 2)
+
+        result = self.invoke(generator, "--checker", "Mine", "--calculus", "Logic",
+                             "--into", "missing")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not exist", result.stderr)
+        self.assertFalse((self.work / "missing").exists())
+
     def test_setup_runs_from_any_directory_and_reuses_compiler(self):
         result = self.invoke(self.tool / "new-checker.sh", "--checker", "Demo",
                              "--calculus", "Logic", "--dummy-rule")

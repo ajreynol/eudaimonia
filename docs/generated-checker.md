@@ -53,6 +53,8 @@ scripts/run-ci.sh hygiene   # what is still `sorry`
 ```text
 <Checker>/
   README.md                  what this checker is
+  AGENTS.md                  instructions for a coding agent working here, with a
+                             one-line import under the name one assistant reads
   lakefile.toml              the Lake package
   lean-toolchain             the pinned Lean version
   Main.lean                  the executable: read a proof, print a verdict
@@ -130,7 +132,8 @@ not establish soundness.
 | `--calculus NAME` | the calculus library: `<Calculus>.lean` and `<Calculus>/` |
 | `--format-name NAME` | the format library: `<Format>.lean`, `<Format>/Sexp.lean`, `<Format>/Parser.lean`. Defaults to `Eunoia` |
 | `--toolchain VERSION` | `lean-toolchain` |
-| `--out DIR` | where the project is written. Defaults to `new_checker/checkers/` in this repository, which is not kept in git |
+| `--out DIR` | where the project is written, as `DIR/<Checker>`. Defaults to `new_checker/checkers/` in this repository, which is not kept in git |
+| `--into DIR` | write the project into `DIR` itself: an existing directory holding nothing but `.git` and a licence, such as a repository just created for it. Nothing in it is deleted. Not with `--out`, `--force` or `--clobber` |
 | `--signature` / `--semantics` / `--smt-semantics` | `install/defs/*` |
 | `--spec DIR` | all three of the above at once, plus `test/` → `test/regress/`, `mini-rules` → `MINI_RULES`, and `profile` → `install/defs/profile.conf` |
 | `--dummy-rule` | with no signature given, a **working** starter instead of commented stubs: a one-rule signature, its semantics, and five regression proofs covering every verdict |
@@ -187,8 +190,21 @@ A checker you intend to develop belongs somewhere else. It will accumulate
 hand-written Lean — the per-rule proofs live inside the generated package — and
 that wants a repository of its own:
 
+If that repository already exists — just created, holding only `.git` and
+perhaps a licence — fill it with `--into`:
+
 ```bash
-new_checker/new-checker.sh --checker Demo --out ~/demo
+new_checker/new-checker.sh --checker Demo --calculus Lra --dummy-rule --into ~/demo
+```
+
+`--into` names the project directory itself, not its parent, and deletes
+nothing. It refuses a directory holding anything else and names what it found,
+so a `README.md` or `.gitignore` made with the repository has to be removed
+first; the run writes its own. Otherwise `--out` makes a new directory under the
+one it is given:
+
+```bash
+new_checker/new-checker.sh --checker Demo --out ~/src     # writes ~/src/Demo
 ```
 
 It builds without anything from the generator, so it can equally be generated in

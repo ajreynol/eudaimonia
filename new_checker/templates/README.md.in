@@ -34,6 +34,7 @@ project links to it rather than carrying a copy that goes stale.
 | path | purpose |
 | --- | --- |
 | `lakefile.toml`, `Main.lean` | runtime project and executable |
+| `AGENTS.md` | instructions for a coding agent working here: what to edit, the loop, what not to do |
 | `@FORMAT@/` | shared s-expression parser and datatype elaboration |
 | `@CALCULUS@/@CHECKER@{,Term,TermOrder}.lean` | generated checker, terms and term order |
 | `@CALCULUS@/Smt{Eval,Syntax,Typing,Translate}.lean` | static semantics used by the checker |

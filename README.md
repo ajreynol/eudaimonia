@@ -4,13 +4,59 @@ The **Eudaimonia build framework**: a framework for building verified proof
 checkers for SMT, in the shape of
 [Logos](https://github.com/cvc5/logos).
 
-**Start with [new_checker/](new_checker/README.md)** to generate a checker.
-Its configuration, templates, examples and implementation live together there.
+**To make a checker, start with the [quick start](#quick-start)** below. The
+generator's configuration, templates, examples and implementation live together
+in [new_checker/](new_checker/README.md).
 
 **[Browse the public reports](https://ajreynol.github.io/eudaimonia/)** —
 Euthyna's interactive graphics of Logos rule and proof size, with dated links
 and downloadable data. [Explore the latest rule scatter](https://ajreynol.github.io/eudaimonia/euthyna/)
 or read [how the reports are published](tools/euthyna/docs/publishing.md).
+
+## Quick start
+
+You run this repository once. It writes a standalone checker project, and you
+work in that project from then on. Make an empty repository for the checker,
+then:
+
+```bash
+git clone https://github.com/ajreynol/eudaimonia
+
+# a working one-rule starter, to change into your calculus
+eudaimonia/new_checker/new-checker.sh --checker MyChecker --calculus MyCalc \
+    --dummy-rule --into my-checker
+#   or your own signature:  --signature MyCalc.eo --semantics MyCalc.eos
+#   or CPC, to extend it:   --calculus Cpc --spec eudaimonia/new_checker/examples/cpc --mini
+
+cd my-checker
+scripts/setup.sh            # builds the Eunoia compiler (minutes, once) and the checker
+test/regress/run.sh         # the regression proofs get their expected verdicts
+git add -A && git commit -m "Generate MyChecker"
+```
+
+`--into` fills an existing directory holding nothing but `.git` and a licence,
+and deletes nothing. `--out DIR` writes a new `DIR/MyChecker` instead. Needs
+Lean via elan, a C++17 compiler, cmake and GMP; see [Requirements](#requirements).
+
+What you can do next, from cheapest to most expensive:
+
+| you want to | in the generated project |
+| --- | --- |
+| check proofs against your rules, no Lean | edit `install/defs/MyCalc.eo`, then `scripts/check-with-ethos.sh` |
+| a runnable checker for your calculus | `install/install-mycalc.sh && scripts/build.sh && test/regress/run.sh` |
+| prove it sound | `scripts/setup.sh --proofs`, then prove `MyCalc/Proofs/Rules/*.lean`; `scripts/rule-status.sh` tracks it |
+
+Its `docs/development.md` has the whole loop.
+
+**Using a coding agent:** point it at the generated project, not at this
+repository. Each generated project has an `AGENTS.md` covering what is safe to
+edit, the loop, and what never to do. To
+have an agent do the setup too, from an empty repository:
+
+> Clone https://github.com/ajreynol/eudaimonia, read its AGENTS.md, and generate
+> a checker named MyChecker for the calculus in `MyCalc.eo` / `MyCalc.eos` into
+> this repository. Run setup and the regression tests, then follow the generated
+> AGENTS.md.
 
 ## The name
 
