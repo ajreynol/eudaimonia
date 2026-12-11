@@ -1,12 +1,13 @@
 name: SMT semantics drift
 
 # Does the shipped SMT-LIB semantics snapshot still work against the *tip* of
-# the compiler's development branch?
+# the compiler's `main`?
 #
-# `ethosEoc3`, named explicitly below, and not the branch the pin now follows.
-# The pin is on a released commit of `main`; the format changes on `ethosEoc3`
-# first and reaches `main` squashed, so watching `main` would report a break
-# only once it had already shipped. Lead time is the whole point of this job.
+# It watched `ethosEoc3` while the compiler was developed there and reached
+# `main` squashed. Since ethos #325 the work lands on `main` directly and that
+# branch has not moved since 2026-11-21, so `main` is where a change shows
+# first. The pin is a commit of `main`, so this reports what the next bump
+# will have to deal with.
 #
 # The main CI deliberately builds the compiler `--pinned`, so it cannot see
 # this. The `.eos` format is under active development, and the snapshot in
@@ -39,13 +40,17 @@ jobs:
           ./elan-init -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      # Two things can go wrong, and both matter. The install fails outright if
-      # the snapshot no longer parses; it reports `smt-drift` in the calculus
-      # profile if it parses but the semantics has moved.
-      - name: Install against the compiler's development tip
+      # The install fails outright if the snapshot no longer compiles. Two
+      # calculi, because the compiler takes theories by need: Cpc uses nearly
+      # all of the snapshot, and Hello compiles it with datatypes left out.
+      - name: Install against the tip of the compiler
         run: |
-          new_checker/new-checker.sh --checker Drift --calculus Hello \
-            --spec new_checker/examples/hello --out new_checker/checkers/.drift
-          cd new_checker/checkers/.drift/Drift
-          ./install/get-eo-compiler.sh --tip --branch ethosEoc3
-          ./install/install-hello.sh
+          out=new_checker/checkers/.drift
+          new_checker/new-checker.sh --checker Full --calculus Cpc \
+            --spec new_checker/examples/cpc --out "$out"
+          new_checker/new-checker.sh --checker Small --calculus Hello \
+            --spec new_checker/examples/hello --out "$out"
+          "$out/Full/install/get-eo-compiler.sh" --tip
+          ln -s "$PWD/$out/Full/install/deps" "$out/Small/install/deps"
+          "$out/Full/install/install-cpc.sh"
+          "$out/Small/install/install-hello.sh"

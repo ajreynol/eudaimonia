@@ -34,7 +34,7 @@ development. Two ways that shows up:
   one the compiler accepts. The install fails and says which form.
 - **Silent drift.** It still parses, but the semantics upstream has moved on.
   Nothing about your build changes; the proofs shipped proven — `ModelWf.lean`,
-  `Proofs/TypeDefaults.lean`, `Proofs/TypePredicates.lean`,
+  `Proofs/{StaticTyping,TypeDefaultArms,TypeDefaults,TypePredicates}.lean`,
   `Proofs/Canonicity.lean` — are simply about the older model.
 
 The install reports the second as `smt-drift` in the calculus profile,
@@ -109,17 +109,28 @@ the compiled output can settle.
 | Do rules discharge assumptions (`scope`, compiling to step-pop)? | `--[no-]scopes` | **derived** — the step-pop dispatch arms are emitted per rule |
 | Do rules gather `:list` premises? | `--[no-]list-premises` | **derived** — the premise-list calls are emitted per rule, and the nil for the gathering operator either exists or does not |
 | Is `smt.eos` Logos's SMT-LIB semantics, unmodified? | computed | **derived** — by digest |
-| How many indices do operators take, at most? | `--indexed-ops N` | **derived** — an unused arity still gets an enum, but holding a placeholder `\| None`, so a real constructor is the signal |
-| Should the generated parser be installed? | `--[no-]parser` | **derived**, and the only entry that is also a *choice*: `--no-parser` really does change what is installed |
-| Does the calculus have algebraic datatypes? | `--[no-]datatypes` | **declared** — eoc emits the datatype machinery for every signature |
-| Are any rules binder-sensitive? | `--[no-]binders` | **declared** — likewise unconditional, and a binder in the signature does not imply a rule reasoning under one |
+| How many indices do operators take, at most? | `--indexed-ops N` | **derived** — eoc emits `UserOp<n>` only for an arity the calculus uses |
+| Can a proof use algebraic datatypes? | `--[no-]datatypes` | **derived**, and a switch — the datatype inductives are emitted unless the semantics excludes them |
+| Should the generated parser be installed? | `--[no-]parser` | **declared**, and a switch — `--no-parser` changes what is installed, and nothing emitted says whether a parser should exist |
+| Are any rules binder-sensitive? | `--[no-]binders` | **declared** — eoc emits the binder machinery for every signature, and a binder in the signature does not imply a rule reasoning under one |
 | Does the semantics lean on a total order on values? | `--[no-]value-ordering` | **declared** — eoc emits the same `SmtValueOrder` either way |
 
-**None of these trims anything.** What this package contains is decided by
-`install/defs/@CALCULUS@.eo` and by the eoc compiler; the profile describes the
-calculus rather than configuring it. The declared entries are declared because
-the machinery they name is emitted by eoc unconditionally, so nothing in the
-output tells the answers apart.
+**Editing the profile trims nothing.** What this package contains is decided by
+the three files in `install/defs/` and by the eoc compiler. A theory the
+calculus does not use is left out of the model without being asked for. A
+datatype is different, since a proof may declare one whatever the signature
+says, so `install/defs/@CALCULUS@.eos` decides it:
+
+```lisp
+(define-feature datatypes :exclude)
+```
+
+Without datatypes the checker refuses a proof that uses one. To change the
+answer after generation, see `PROFILE_DATATYPES` in
+`install/defs/profile.conf`: three proof files change with it.
+
+The declared entries are declared because eoc emits the machinery they name
+unconditionally, so nothing in the output tells the answers apart.
 
 Keep it accurate as the calculus grows: it is what the documentation here
 assumes.

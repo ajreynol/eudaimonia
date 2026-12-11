@@ -34,19 +34,24 @@ changes the third.
 
 ## Provenance
 
-All three are copied verbatim from [cvc5/logos at
-`c88e4c2d16e9e5da9c5a234552a259092a669219`](https://github.com/cvc5/logos/tree/c88e4c2d16e9e5da9c5a234552a259092a669219):
+All three are copied verbatim from cvc5/logos, the first two at
+[`c88e4c2d16e9e5da9c5a234552a259092a669219`](https://github.com/cvc5/logos/tree/c88e4c2d16e9e5da9c5a234552a259092a669219):
 
-| file | Logos source |
-| --- | --- |
-| `Cpc.eo` | `install/defs/Cpc.cached.eo` (631 rule declarations) |
-| `Cpc.eos` | `install/defs/Cpc.eos` |
-| `../../defs/smt.eos` | `install/defs/smt.eos` |
+| file | Logos source | at |
+| --- | --- | --- |
+| `Cpc.eo` | `install/defs/Cpc.cached.eo` (631 rule declarations) | `c88e4c2d` |
+| `Cpc.eos` | `install/defs/Cpc.eos` | `c88e4c2d` |
+| `../../defs/smt.eos` | `install/defs/smt.eos` | `d94e2fd4`, the head of [Logos #566](https://github.com/cvc5/logos/pull/566) on 2026-12-10 |
+
+`smt.eos` is ahead of the others because the pinned compiler does not accept
+the one at `c88e4c2d`. That request was not merged when it was taken, and a
+squash merge will leave its commit off `main`; compare the file with Logos
+`main` once it lands. The Lean generated for CPC did not change.
 
 The cached signature is flat because Logos records its include closure that
 way. The generator also accepts ordinary include trees and preserves their
 layout. Both semantics are now maintained in Logos. They are compatible with
-the pinned Ethos compiler `604726b5e21c392daf3b5002d58a5d48ae121251` and
+the pinned Ethos compiler `e13c7a42f7a380a074f47eba6ddfc10f8b92644b` and
 Lean 4.36.0. When advancing the Logos baseline, review the snapshots and proof
 templates together and run the generator suite.
 

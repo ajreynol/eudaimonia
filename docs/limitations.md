@@ -36,15 +36,29 @@ its sources and required caches. Changing the Lean toolchain also requires a
 compatible Mathlib revision.
 
 The compiler and semantics are pinned, and updating either can invalidate proof
-statements. The current reference is Logos `c88e4c2d` with Ethos `604726b5`
-and Lean 4.36.0. The installer checks the complete generated module set before
+statements. The current reference is Logos `c88e4c2d` with Ethos `e13c7a42`
+and Lean 4.36.0. `new_checker/defs/smt.eos` and the type-default proofs are
+from Logos #566, which that Ethos commit needs and which was not yet merged on
+2026-12-10. The installer checks the complete generated module set before
 copying files. It also removes redundant dispatcher wildcards when every enum
-constructor has an explicit branch, so all dispatcher modules are compiled in CI.
+constructor has an explicit branch, so all dispatcher modules are compiled in CI,
+and the empty `mutual` block that the compiler writes for a calculus without
+datatypes, which Lean does not parse.
+
+A checker generated with `--no-datatypes` refuses every proof that uses a
+datatype, with an `unknown identifier` error. Changing that answer later is an
+edit to the semantics plus three proof files; `install/defs/profile.conf` says
+which. The model now varies more from one calculus to the next, so a Logos
+proof about SMT-LIB that names a theory may not apply to a calculus without it.
 
 `--no-parser` now survives installation. Such a project has a parser stub that
 returns a clear error, so text-proof regression tests do not apply until the
 parser is installed with `--parser`.
 
 The generator suite compiles the small examples and installs CPC and CPCMini.
+None of those examples has arithmetic, arrays, bit-vectors, sequences or sets,
+so the type-default proofs for those theories are compiled for CPC, with
+datatypes. A calculus that has one of them and excludes datatypes is not
+covered by CI.
 It does not compile all CPC rule proofs or validate arbitrary replacement
 SMT semantics.

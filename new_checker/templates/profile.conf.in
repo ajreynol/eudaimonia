@@ -16,12 +16,13 @@
 #   declared  nothing in the compiled output distinguishes the answers, so this
 #             is taken on trust and used only for documentation.
 #
-# **None of these is a feature switch.** What a generated checker contains is
-# decided by the signature and by the eoc compiler; nothing here trims anything,
-# and there is no eoc option that would. Several of the declared answers are
-# declared precisely because the machinery they name lives in a fixed eoc
-# template, so a calculus with the feature and one without compile to the same
-# thing.
+# **This file records; it does not configure.** What a checker contains is
+# decided by the signature, the semantics and the eoc compiler, so editing a line
+# here trims nothing. The theories a calculus does not reach are left out without
+# being asked for, and datatypes are left out where the semantics says so; see
+# PROFILE_DATATYPES. The declared answers about the calculus are declared because
+# the machinery they name lives in a fixed eoc template, so a calculus with the
+# feature and one without compile to the same thing.
 
 # Do rules discharge assumptions -- a `scope`-like rule, compiling to step-pop?
 # Such a rule turns an assumption into an implication, so the calculus needs an
@@ -37,14 +38,20 @@ PROFILE_SCOPES=yes
 # rule, and whether a nil exists for the operator it gathers with.
 PROFILE_LIST_PREMISES=yes
 
-# Does the calculus have algebraic datatypes?
-# declared: eoc declares `DatatypeDecl`, `Datatype` and `DatatypeCons` with
-# literal constructors in a fixed template
-# (plugins/lean_meta/lean_meta_checker_term.lean), so every signature carries
-# them whether or not it has datatypes. Roughly 330 lines of a
-# generated package mention datatypes, and none of it can be trimmed today.
-# Recording the answer is worth doing anyway: it is the honest description of
-# the calculus, and it is what a future eoc able to trim would key on.
+# Can a proof use algebraic datatypes?
+# derived: whether the emitted term module has `DatatypeDecl`. It does unless
+# @CALCULUS@.eos says
+#
+#   (define-feature datatypes :exclude)
+#
+# which is what --no-datatypes writes. The signature does not settle it: a proof
+# may declare a datatype that its signature never mentions, so it is yours to
+# say. Without them the checker refuses such a proof, and the translation, the
+# model and their proofs have no datatype cases.
+#
+# To change the answer later, edit the semantics and then take
+# Proofs/{StaticTyping,TypeDefaultArms,TypeDefaults}.lean from a scratch project
+# generated with the other flag: those three differ between the two.
 PROFILE_DATATYPES=yes
 
 # Are any rules binder-sensitive -- instantiation, skolemization, alpha
@@ -74,15 +81,11 @@ PROFILE_LOGOS_SMT=@PROFILE_LOGOS_SMT@
 # operators -- `(_ extract 3 0)` and the like -- become Term.UOp1/UOp2/UOp3,
 # with an enum per arity.
 #
-# derived: an arity the calculus does not use still gets its enum, holding a
-# single placeholder `| None`, because the inductive has to be non-empty for the
-# `deriving` clause. So the highest arity with a *real* constructor is exactly
-# the answer, and it can be read off the emitted term module.
+# derived: the compiler emits `UserOp<n>` only for an arity the calculus uses, so
+# the highest one present is the answer.
 #
-# Nothing is trimmed either way, and the ladder stops at 3: eoc's fixed template
-# declares UserOp1, UserOp2 and UserOp3 and there is no UserOp4. A calculus
-# needing four indices cannot be expressed today. See docs/eoc-requests.md in
-# Eudaimonia.
+# The ladder stops at 3: there is no UserOp4, so a calculus needing four indices
+# cannot be expressed today. See docs/eoc-requests.md in Eudaimonia.
 PROFILE_INDEXED_OPS=3
 
 # Should the generated parser configuration be installed? A checker driven

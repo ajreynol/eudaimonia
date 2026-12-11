@@ -82,6 +82,27 @@ the move that prompted the question; anoieu published one for theirs the day
 after. That is what makes the repair cheap rather than invisible, and it is the
 only warning this repository is going to get.
 
+## Moving the compiler pin
+
+`new_checker/bump-eoc.sh --commit SHA` moves the Ethos pin. Three other things
+may have to move with it, and the suite above says whether they do:
+
+1. **`new_checker/defs/smt.eos`.** The compiler changes the `.eos` format and
+   the names its templates define. If the snapshot no longer compiles, take the
+   one Logos carries for that commit, from Logos `main` or from the request that
+   moves Logos there, and record which in `new_checker/examples/cpc/README.md`.
+   The digest in `new-checker.sh` and in the installer template goes with it.
+2. **The proofs that ship proven**, `Proofs/{StaticTyping,TypeDefaults,TypeDefaultArms}.lean`.
+   They are about the model the compiler writes. CI builds them for the small
+   examples and for CPC, which has every theory.
+3. **The rewriting of generated Lean in the installer**, `normalize_dispatcher`
+   and `drop_empty_mutual`. Each works around something
+   [`eoc-requests.md`](eoc-requests.md) asks the compiler to fix, and goes when
+   it does.
+
+Compare the Lean generated for CPC before and after. If it is identical, nothing
+proven about CPC's model has moved.
+
 ## What only a person does
 
 An agent may prepare every one of these and may take none of them.

@@ -1,7 +1,8 @@
 # Roadmap
 
-> Current baseline (2026-12-06): generated checkers now use Logos `c88e4c2d`,
-> Ethos `604726b5` (on Ethos `main`) and Lean 4.36.0, split runtime from verification, and seed
+> Current baseline (2026-12-10): generated checkers now use Logos `c88e4c2d`
+> (with the SMT-LIB semantics of Logos #566), Ethos `e13c7a42` (on Ethos
+> `main`) and Lean 4.36.0, split runtime from verification, and seed
 > CPC checker invariants by default. The historical measurements and requests
 > below predate that update. See the [current limitations](docs/limitations.md)
 > for remaining obligations.
@@ -67,6 +68,17 @@ has a `signature/` directory and no way to turn it into Lean.
       A generated checker now pins a *released* commit, which is what
       [docs/eoc-requests.md](docs/eoc-requests.md) item 2 asked for and what
       the reproducible-build claim in the README rests on.
+- [x] **Take ethos #325** — done, 2026-12-10. `ETHOS_VERSION` is `e13c7a42`.
+      The compiler now emits theories by need and can leave datatypes out. The
+      pin could not move alone: #325 removed names that the `smt.eos` of Logos
+      `c88e4c2d` uses, so the snapshot and the type-default proofs come from
+      Logos #566 at `d94e2fd4`. CPC's generated Lean is byte-identical across
+      the move. `smt-drift.yml` now watches `main`, since `ethosEoc3` stopped
+      moving on 2026-11-21.
+- [ ] **Re-check `smt.eos` when Logos #566 merges.** It was open on
+      2026-12-10. Compare `new_checker/defs/smt.eos` and the three type-default
+      templates with what lands, and update the provenance in the README and
+      `new_checker/examples/cpc/README.md` to a commit on Logos `main`.
 - [x] **Run the compiler and install what it publishes.**
       `install/install-<calc>.sh` in a generated checker drives
       `driver.py lean` with `--semantics`, `--smt-semantics` and `--calc-name`,
@@ -460,10 +472,10 @@ prove, and what it can inherit. Implemented as one uniform category: a flag on
 `new_checker/new-checker.sh`, a line in the generated `install/defs/profile.conf`,
 and a re-check at install time where compiled output can settle it.
 
-- [x] **Seven questions, five verified and two declared.** scopes,
-      list-premises, datatypes, parser and logos-smt are checked against what
-      the compiler emitted; binders and value-ordering are recorded on trust,
-      because nothing in the output distinguishes the answers. The installer
+- [x] **Eight questions, five verified and three declared.** scopes,
+      list-premises, indexed-ops, datatypes and logos-smt are checked against
+      what the compiler emitted; binders, value-ordering and parser are recorded
+      on trust, because nothing in the output distinguishes the answers. The installer
       prints declared against detected and names any that disagree.
 - [x] **`value-ordering` is declared, not verified — and that is a finding.**
       `SmtValueOrder.lean` is *identical* between `Cpc` and `CpcMini`, so the
@@ -471,24 +483,27 @@ and a re-check at install time where compiled output can settle it.
       about the semantics you write, not about what is generated.
 - [x] **Corrected: `datatypes` was a vacuous check.** It grepped for
       `DatatypeDecl`, which `plugins/lean_meta/lean_meta_checker_term.lean`
-      declares unconditionally — so it could only ever answer `yes`. It is now
-      *declared* rather than *derived*, with the reason recorded. `binders` and
+      declares unconditionally — so it could only ever answer `yes`. It became
+      *declared* rather than *derived*, with the reason recorded, until ethos
+      #325 made the same check mean something; it is derived again. `binders` and
       `value-ordering` are declared for the same underlying reason: the
       machinery is template-fixed in eoc.
-- [ ] **Datatype machinery is unconditional — now measured, not argued.**
-      `new_checker/examples/hello` declares three constants and one rule, no datatypes and
-      no literals beyond `Bool`, and still gets `DatatypeType`, `DtCons`,
-      `DtSel`, `DatatypeDecl`, `Numeral`, `Rational` and `Binary`: **370 of its
-      2,395 generated lines, 15%, are machinery it cannot use.** The mechanism
-      to trim it now exists — see the indexed-operator item above — and is
-      simply not pointed here yet.
-- [ ] **None of the profile is a feature switch, and datatypes should be.**
-      What a generated checker contains is decided by the signature and by eoc;
-      only `--no-parser` changes anything. Trimming datatype machinery for a
-      calculus without datatypes needs compiler work — about 330 lines of a
-      generated package mention datatypes, and the cost is not the lines but the
-      translation and type-preservation proofs owed for cases the calculus never
-      uses. Written up in [docs/eoc-requests.md](docs/eoc-requests.md) §1.
+- [x] **Datatype machinery is conditional** — done, 2026-12-10, by ethos #325.
+      `new_checker/examples/hello` excludes datatypes and went from 2,893
+      generated lines to 2,065. What it still carries and cannot use is mostly
+      the arithmetic, bit-vector, string and list built-ins of `Logos.lean`:
+      [docs/eoc-requests.md](docs/eoc-requests.md) §10, which would take it to
+      1,416.
+- [x] **Datatypes are a feature switch** — done, 2026-12-10. `--no-datatypes`
+      writes `(define-feature datatypes :exclude)` into the project's semantics
+      and selects proofs with no datatype cases; a semantics that already says
+      it implies the flag. The default stays `yes`, because a proof may declare
+      a datatype its signature never mentions. When the signature mentions none,
+      the generator says the option exists.
+- [ ] **Switch datatypes on an existing project.** Today it is an edit to the
+      semantics and three proof files taken from a scratch project, as
+      `install/defs/profile.conf` describes. Worth a script once somebody has
+      had to do it.
 - [ ] **Make `no` answers do more than document, once eoc can.**
       `binders=no` should point the extra-invariant slot at `True` (per Logos's
       `docs/modularity.md`, that is what `CpcMini` does and it costs nothing),
@@ -500,8 +515,9 @@ and a re-check at install time where compiled output can settle it.
       `TypePreservation/Datatypes.lean` and `Canonical/TypeDefaultBasic.lean`
       are byte-identical across `Cpc` and `CpcMini`, so they are the obvious
       first ones. Not shipped yet: they are stated about a `SmtModel` that
-      compilation configures, so whether they transfer has to be tested rather
-      than assumed. Advertised in the docs meanwhile.
+      compilation configures — more so since ethos #325, which leaves out the
+      theories a calculus does not use — so whether they transfer has to be
+      tested rather than assumed. Advertised in the docs meanwhile.
 
 ## 4d. Ethos as a reference checker
 
@@ -571,11 +587,11 @@ wrong.
       the installer only worked for a checker named `Logos`; the indexed-op
       detection crashed on a calculus with no indexed operators; and its regex
       matched every line. All three were invisible while CPC was the only test.
-- [ ] **Use the starter to settle the open derivability questions.** It is a
-      datatype-free, literal-free signature, which is exactly what §4b and
-      `docs/eoc-requests.md` §1 need in order to test whether `Term`'s
-      constructor list is conditional on the signature. That test was not
-      possible before this existed.
+- [x] **The open derivability questions are settled** — 2026-12-10. At
+      `e13c7a42`, `Term`'s datatype constructors follow the semantics, the
+      types and values of the SMT-LIB model follow the calculus, and `Term`'s
+      literals (`Numeral`, `Rational`, `Binary`, `String`) and `Var` are always
+      there.
 
 ## 4g. The calculus-specific seam
 

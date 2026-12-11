@@ -306,6 +306,21 @@ dispatcher.write_text('  cases r with\n'.join(parts))
 PYDISPATCH
 }
 
+# The translation's mutual block holds only what transforms a datatype, and EOC
+# writes the block around nothing when the semantics excludes datatypes. Lean
+# reads an empty `mutual` as a syntax error, so drop one that has nothing in it.
+drop_empty_mutual() {
+  python3 - "$1" <<'PYMUTUAL'
+from pathlib import Path
+import re, sys
+path = Path(sys.argv[1])
+text = path.read_text()
+fixed = re.sub(r'^mutual\s*\nend\n', '', text, flags=re.M)
+if fixed != text:
+    path.write_text(fixed)
+PYMUTUAL
+}
+
 # Every name rename_core is responsible for is gone from the installed tree.
 #
 # This exists because the failure it catches is silent: a rewrite that matches
@@ -603,7 +618,7 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   d_logos=no
   if [ -n "${SMT_SEMANTICS}" ]; then
     d_smt="$(file_digest "${SMT_SEMANTICS}" 2>/dev/null || true)"
-    [ "${d_smt}" != "97fc216b670eaa5d69c22bc98e7aca5a" ] || d_logos=yes
+    [ "${d_smt}" != "64b1ff317d73418ec43a1c6783322a5b" ] || d_logos=yes
   fi
 
   echo "==> Checking the calculus profile"
@@ -620,6 +635,10 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   report scopes        "${PROFILE_SCOPES:-yes}"        "${d_scopes}"
   report list-premises "${PROFILE_LIST_PREMISES:-yes}" "${d_list}"
   report indexed-ops   "${PROFILE_INDEXED_OPS:-3}"     "${d_idx}"
+  # Whether the model has datatypes, which the semantics says: the compiler
+  # leaves their types out of the term module where they are excluded.
+  d_dt="$(detect "grep -q '^inductive DatatypeDecl ' '${LEAN_DIR}/${EOC_CORE}Term.lean'")"
+  report datatypes     "${PROFILE_DATATYPES:-yes}"     "${d_dt}"
   report logos-smt     "${PROFILE_LOGOS_SMT:-no}"      "${d_logos}"
 
   # Drift in the SMT-LIB semantics, which is the one thing here that changes
@@ -640,6 +659,10 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
       printf '    %-16s %-4s  (matches the compiler own semantics)\n' "smt-drift" "none"
     elif [ "${d_logos}" = yes ]; then
       printf '    %-16s %s\n' "smt-source" "pinned Logos semantics (differs from the compiler fixture)"
+    elif [ "${d_dt}" = no ]; then
+      # The generator edits the snapshot to leave datatypes out, so it is
+      # neither Logos's file nor the compiler's and a comparison says nothing.
+      printf '    %-16s %s\n' "smt-source" "this project's own copy (datatypes excluded)"
     else
       printf '    %-16s %-4s  <- yours %s lines, the compiler ships %s\n' \
         "smt-drift" "yes" \
@@ -652,10 +675,8 @@ if [ -f "${PROFILE_FILE}" ] && [ "${MINI}" = "0" ]; then
   # machinery is in a fixed eoc template rather than generated from the
   # signature, so a calculus that has the feature and one that does not compile
   # to the same thing. Nothing distinguishes the answers, and nothing is
-  # trimmed either way. See TODO in the Eudaimonia roadmap.
-  printf '    %-16s %-4s  (declared; eoc emits datatype machinery for every signature)\n' \
-    "datatypes" "${PROFILE_DATATYPES:-yes}"
-  printf '    %-16s %-4s  (declared; the binder machinery is likewise unconditional)\n' \
+  # trimmed either way. See docs/eoc-requests.md in Eudaimonia.
+  printf '    %-16s %-4s  (declared; the binder machinery is unconditional)\n' \
     "binders" "${PROFILE_BINDERS:-yes}"
   printf '    %-16s %-4s  (declared; eoc emits the same SmtValueOrder either way)\n' \
     "value-ordering" "${PROFILE_VALUE_ORDERING:-yes}"
@@ -803,6 +824,7 @@ for pair in "${LEAN_OUTPUTS[@]}"; do
   cp "${LEAN_DIR}/${src}" "${DEST_DIR}/${name}"
   rename_core "${DEST_DIR}/${name}"
   [ "${name}" != Proofs/RuleLemmas.lean ] || normalize_dispatcher "${DEST_DIR}/${name}"
+  [ "${name}" != SmtTranslate.lean ] || drop_empty_mutual "${DEST_DIR}/${name}"
   prepend_header "${DEST_DIR}/${name}"
 done
 

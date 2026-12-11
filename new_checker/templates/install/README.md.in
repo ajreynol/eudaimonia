@@ -118,8 +118,14 @@ emits changes only when someone moves it deliberately.
 **Compiler and semantics must stay compatible.** `defs/smt.eos` is a checked-in
 snapshot, initialized from Logos and handed back to the compiler with
 `--smt-semantics`. The Eunoia semantics format is still changing, so a snapshot
-taken at one commit will not generally parse against another. After changing the compiler, review both semantics files and build the
-verification modules before accepting the update.
+taken at one commit will not generally compile against another. After changing
+the compiler, review both semantics files and build the verification modules
+before accepting the update.
+
+If `defs/@CALCULUS@.eos` says `(define-feature datatypes :exclude)`, an entry of
+`defs/smt.eos` over datatypes must not say `:keep`: the compiler refuses one.
+The generator drops it from the Logos snapshot, and a snapshot you bring in
+later needs the same edit.
 
 For an experimental compiler update, refresh its SMT semantics after building it:
 
@@ -130,9 +136,8 @@ cp deps/ethos/tools/eoc/semantics/smt.eos defs/smt.eos
 ./install-@CALCLOWER@.sh
 ```
 
-`--tip` resolves the head of `ETHOS_BRANCH`, which is the branch the compiler
-is *released* on; `--branch ethosEoc3` follows the one it is *developed* on,
-where a format change appears first.
+`--tip` resolves the head of `ETHOS_BRANCH`, which is `main`; `--branch NAME`
+follows another branch for one run.
 
 The install reports an `smt-drift` line in the calculus profile when the
 snapshot still parses but has fallen behind the compiler's own. Deleting
@@ -140,6 +145,7 @@ snapshot still parses but has fallen behind the compiler's own. Deleting
 semantics and says so, trading reproducibility for staying current.
 
 Anything shipped *proven* is proven against the model this semantics generates —
-`ModelWf.lean` and `Proofs/{TypeDefaults,TypePredicates,Canonicity}.lean`. The
+`ModelWf.lean` and
+`Proofs/{StaticTyping,TypeDefaultArms,TypeDefaults,TypePredicates,Canonicity}.lean`. The
 `logos-smt` profile entry flipping to `no` is the signal that they are no longer
 known to hold.

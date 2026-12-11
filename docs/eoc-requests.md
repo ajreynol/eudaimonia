@@ -1,11 +1,10 @@
 # Notes for the eoc developer
 
-> Current baseline (2026-12-06): generated checkers now use Logos `c88e4c2d`,
-> Ethos `604726b5` (on Ethos `main`) and Lean 4.36.0, split runtime from verification, and seed
-> CPC checker invariants by default. The historical measurements and requests
-> below predate that update. See the [current limitations](limitations.md)
-> for remaining obligations.
-
+> Current baseline (2026-12-10): generated checkers use Ethos `e13c7a42` (on
+> Ethos `main`), Logos `c88e4c2d` with the SMT-LIB semantics of Logos #566, and
+> Lean 4.36.0. Items marked **done** keep the measurements they were written
+> with, taken at the pin of their date. See the
+> [current limitations](limitations.md) for remaining obligations.
 
 What a *template* for Logos-like checkers needs from `ethos-eoc`, and why.
 
@@ -26,79 +25,57 @@ lists agree.
 
 ## Priority
 
-**Top: item 4b, the dispatcher's catch-all branch.** It is a few lines, and it
-is the only thing keeping `Proofs/RuleLemmas.lean` out of a generated checker's
-CI now that `Proofs/CheckerCore.lean` supplies the sixteen names it needs.
+Open requests, checked against `e13c7a42` on 2026-12-10. The first four are
+small, and each would remove a workaround here or code that nothing uses.
 
-**Then item 5, seed the checker layer as templates** — and within it, the one
-small change that unblocks the rest: make `Checker.lean` take its two
-rule-bridge theorems as hypotheses instead of importing `RuleLemmas`. Four call
-sites, 1,063 lines, and it is what stands between a generated checker and a
-soundness proof it does not have to write.
+| | item | size | what it changes here |
+| --- | --- | --- | --- |
+| 1 | [9. The Lean of a datatype-free calculus does not parse](#9-the-lean-of-a-datatype-free-calculus-does-not-parse) | one template, plus a Lean build in the test suite | `drop_empty_mutual` goes |
+| 2 | [10. Trim the built-in programs under `--all`](#10-trim-the-built-in-programs-under---all) | one more stage, prototyped | 569 of the 915 lines of Hello's core go |
+| 3 | [4b. The dispatcher's catch-all branch](#4b-emit-the-dispatchers-catch-all-branch-conditionally) | a few lines | `normalize_dispatcher` goes |
+| 4 | [11. Let an excluded feature win over `:keep`](#11-let-an-excluded-feature-win-over-keep) | small | one `smt.eos` serves every calculus, and the generator stops editing it |
+| 5 | [12. Say what was emitted](#12-say-what-was-emitted) | small | the installer stops reading the profile out of Lean text |
+| 6 | [7. Conjoin in `SmtTerm`](#7-conjoin-in-smtterm-not-in-the-users-term) | 21 sites, most of them in Logos | the signature contract becomes empty |
+| 7 | [6. Stabilize the SMT-LIB model](#6-stabilize-the-smt-lib-model) | large, and reframed by #325 | theory proofs could be shared |
 
-It is the only item on this list that removes *work* rather than overhead.
-Measuring a generated checker by who has to write what:
-
-| | files | lines |
-| --- | ----: | ----: |
-| generated from the signature | 9 + one per rule | — |
-| copied in complete, working | 5 in the package, plus everything outside it | 651 in the package |
-| **left for the user** | **6, plus the rules** | — |
-
-Those six are `Proofs/{TypePreservation, TranslationTypePreservation, NonVacuity,
-Canonicity}.lean`, `Proofs/RuleSupport/Support.lean` and
-`Proofs/CheckerCore.lean`. A seventh, `Proofs/Checker.lean`, carries a `sorry`
-but should not: it is what item 5 would remove, because
-`Cpc/Proofs/Checker.lean` is already byte-identical to `CpcMini`'s modulo the
-package name, names no `CRule` and no `UserOp`, and uses three `Term`
-constructors. The hard part is done; what is missing is that it is
-hand-maintained per package instead of seeded.
-
-`Proofs/CheckerCore.lean` is the likely second: its differences from CpcMini's
-are simp-lemma lists and one namespace qualifier — drift between two
-hand-maintained copies rather than calculus-specific content.
-
-Of the four front-end theorems, only `TranslationTypePreservation` is
-unconditionally the user's; the rest could arrive proven while the SMT-LIB
-semantics is the stock one. See
-[the Logos experience report](logos-experience-report.md).
-
-It also does not wait on item 6. Stabilizing the SMT-LIB model is what would
-make this *library* reuse; seeding makes it *template* reuse, which is exactly
-what byte-identity across two packages already buys. Sequencing item 6 first
-would be right if the goal were sharing compiled proofs, and wrong if the goal
-is that a new checker starts with fewer blank files.
-
-Then, in order:
-
-2. **Item 1 — conditional datatype emission.** Now backed by a measurement
-   rather than an argument: 15% of the smallest possible calculus is machinery
-   it cannot use, and the mechanism to trim it shipped in 1b.
-3. **Item 2 — `--calc-name` and `--smt-semantics` on `main`.** Not a capability
-   request; a release one. Until it lands, every generated checker pins a
-   development branch and cannot honestly claim a reproducible build.
-4. **Item 3 — the premise-list nil diagnostic.** Small, and it turns a silently
-   broken package into one sentence.
-5. **Item 6 — stabilize the SMT-LIB model.** Still the biggest lever on total
-   cost, and still the right thing to do before anyone tries to share theory
-   proofs between two checkers. It is below the others here only because it is
-   the largest and unblocks nothing that is currently blocking.
-6. **Item 4 — generated `cmdTranslationOk`.** Delivered upstream (Logos
-   #542); what remains is adopting it here, which is TODO work, not a request.
-7. **Item 7 — conjoin in `SmtTerm`, not in the user's `Term`.** The last of the
-   `and` dependency, and the only item that would *empty* the signature contract
-   rather than shorten it: a calculus would declare no operators at all. It sits
-   here rather than higher only because `Common.lean`'s share of the 21 sites
-   wants scoping first — the `argListAssumes` site alone is small and removes
-   contract check 2 by itself.
-8. **Item 8 — stable or named cases in generated induction principles.** Small,
-   and it is the first measured case of a compiler bump silently breaking a file
-   that ships proven. It is a precondition for item 5 being worth doing: a seeded
-   checker layer only stays proven if what it is written against holds still.
+Items 1, 1b, 1c, 2 and 3 are done. Item 4 is delivered and not yet adopted
+here, item 8 no longer needs anything, and what is left of item 5 is a question
+for Logos rather than for eoc.
 
 ---
 
-## 1. Emit feature machinery conditionally
+## 1. Emit feature machinery conditionally — **done** (ethos #325, 2026-12-10)
+
+**What landed.** Types, values and literals of a theory are emitted when the
+calculus reaches them, with nothing to declare. Datatypes are excluded by
+`(define-feature datatypes :exclude)` in the calculus's `.eos`, because a proof
+may declare one its signature never mentions, which is a distinction the
+request below missed.
+
+Total lines of generated Lean, at the old pin and the new one:
+
+| calculus | `604726b5` | `e13c7a42` | and without datatypes |
+| --- | ---: | ---: | ---: |
+| `Hello` | 2,893 | 2,561 | 2,065 |
+| `Scoped` | 2,924 | 2,592 | 2,096 |
+| `CpcMini` | 2,409 | 2,138 | — |
+| `Cpc` | 17,349 | 17,349, byte-identical | — |
+
+`SmtType` for `Hello` without datatypes is `None`, `Bool`, `USort` and
+`FunType`.
+
+**Adopted here the same day.** `--[no-]datatypes` is now a switch that writes
+that form, and the profile entry went from *declared* to *derived*, as the last
+paragraph of this item predicted. The proofs that ship proven hold for any
+subset of the theories: they were compiled for five calculi covering integers,
+arrays, bit-vectors, strings and sets, each with and without datatypes, and for
+`Cpc` and `CpcMini`.
+
+**What is left of it** is in items 9 to 12. The binder machinery is still
+unconditional and is *not* asked for: variables are on 26 lines of Hello's
+generated Lean, and the checker tests every pushed assumption for closedness.
+
+The original request follows.
 
 **The ask:** let what eoc emits depend on what the signature actually uses.
 
@@ -254,10 +231,11 @@ nothing here calls.
 
 **Taken, 2026-09-16.** The pin is `8dc85c4d` and `ETHOS_BRANCH` is `main`, so a
 generated checker no longer pins a development branch and the reproducible-build
-claim is one a reader can check against a release. `.github/workflows/smt-drift.yml`
-keeps watching `ethosEoc3` by name, because the format changes there first and
-a job that watched the pin's own branch would report a break only after it had
-shipped.
+claim is one a reader can check against a release.
+
+**Since #325** the eoc work lands on `main` directly, and `ethosEoc3` has not
+moved since 2026-11-21. `.github/workflows/smt-drift.yml`, which watched that
+branch for lead time, now watches `main`.
 
 ## 3. Diagnose a premise-list operator with no nil — **done** (`b023960d`, 2026-08-29)
 
@@ -342,8 +320,11 @@ that table at all.
 
 ## 4b. Emit the dispatcher's catch-all branch conditionally
 
-**Small, local, and the only thing keeping `Proofs/RuleLemmas.lean` out of a
-generated checker's CI.**
+**Still open at `e13c7a42`.** Both branches are literal text in
+`plugins/lean_meta/lean_meta_rule_lemmas.lean`. The installer works around it:
+`normalize_dispatcher` removes a wildcard when the explicit branches cover
+every rule, so `Proofs/RuleLemmas.lean` is in a generated checker's CI. The
+request is to make that rewriting of generated Lean unnecessary.
 
 `RuleLemmas.lean` dispatches over the rule enum and closes with a wildcard:
 
@@ -375,7 +356,13 @@ signature whose rules are all plain `step` rules. A calculus with a `step_pop`
 rule compiles today, which is what Eudaimonia's CI uses to keep the checker
 layer honest.
 
-## 5. Seed the checker layer as templates
+## 5. Seed the checker layer as templates — **done here, one question left for Logos**
+
+**Update, 2026-12-10.** Since the 2026-12-06 baseline this repository seeds
+`Checker.lean`, `CheckerState.lean`, `CheckerCore.lean` and
+`RuleSupport/Contract.lean` from Logos itself, so nothing here waits on eoc. The
+rest of this item, making `Checker.lean` take its two rule-bridge theorems as
+hypotheses, is about a Logos file and was carried there as `D12`.
 
 `modularity.md` TODO 2. From this side it is the missing third file category: a
 generated project sorts files into **G** (generated, overwritten) and **F**
@@ -516,7 +503,16 @@ rules is checked by every ordinary build, so no canary is needed.
 
 ## 6. Stabilize the SMT-LIB model
 
-`modularity.md` TODO 5, and the item both sides rate highest.
+`modularity.md` TODO 5.
+
+**Update, 2026-12-10.** #325 went the other way, deliberately: the model now
+follows the calculus more closely, so two checkers share less of it than
+before. That is the better trade for a small calculus, and it changes what this
+item should ask for. The alternative to one fixed model is *proofs that hold
+for any subset of it*. Logos #566 writes its type-default proofs that way and
+the copies here extend that to calculi without datatypes, at about 150 lines.
+Whether the larger theory proofs can be written so has not been tried. Until it
+is, this is an open question rather than a request.
 
 **Evidence from this side.** Compilation *configures* the model. `CpcMini` and
 `Cpc` compile from the same signature and differ only in rule count, yet:
@@ -621,7 +617,12 @@ invariant proofs. Worth scoping before committing. The `argListAssumes` site
 alone is small and removes contract check 2 on its own; the stack folds are what
 remove check 1.
 
-## 8. Keep generated induction principles stable, or name their cases
+## 8. Keep generated induction principles stable, or name their cases — **no longer needed**
+
+**Update, 2026-12-10.** Logos now states its own principle,
+`type_default_induct`, in the proof file, and the proofs seeded here use that
+one. No seeded file uses a generated `.induct` principle any more, so a change
+in case order cannot reach them. The original request follows.
 
 **The ask:** when the shape of a generated definition changes, do not silently
 permute the cases of the induction principle it produces.
@@ -649,9 +650,120 @@ the layer item 5 is about.
 the type rather than from emission order, or emit the principle with named cases
 so consumers can write `case datatype => ...` and be immune to the ordering.
 
-**Cost.** Not small: the conclusion is what every rule proof is ultimately for,
-and `Common.lean`'s seven lemmas are load-bearing. Worth scoping before
-committing.
+## 9. The Lean of a datatype-free calculus does not parse
+
+**The ask:** do not write a `mutual` block with nothing in it, and compile the
+Lean of the small test signatures.
+
+**Evidence.** `plugins/lean_meta/lean_meta_smt_translate.lean` ends with
+
+```lean
+mutual
+
+$LEAN_EO_IS_OBJ_DEFS$
+
+end
+```
+
+The placeholder holds the programs that transform a datatype. With
+`(define-feature datatypes :exclude)` there are none, the block is empty, and
+Lean 4.36.0 rejects the module:
+
+```
+error: Hello/SmtTranslate.lean:56:0: unexpected end
+```
+
+So no datatype-free calculus builds as emitted. Ethos's own
+`tools/eoc/test/propositional.eo`, compiled with `propositional.eos` and
+`--all`, gives the same empty block.
+
+**Either fix works:** emit the block only when the placeholder has content, or
+mark it `$begin datatypes` / `$end datatypes` as the other templates do.
+
+**The second half matters more.** #325 says that the generated Lean of its two
+new signatures has not been compiled. `propositional.eo` is one of them, so a
+Lean build of it in `tools/eoc/test/regress.py` would have caught this, and
+would catch the next one. Its translation modules need Lean and neither Logos
+nor Mathlib; only `SmtReal` and `SmtModel` import Mathlib.
+
+**The workaround here** is `drop_empty_mutual` in
+`install/install-<calc>.sh`.
+
+## 10. Trim the built-in programs under `--all`
+
+**The ask:** run the last `trim-defs` stage for `lean --all` too.
+
+**Evidence.** `driver.py lean` with named rules runs `trim-defs` a second time
+after `model-smt`, keeping what those rules, `$eo_nil` and `$eo_typeof` reach.
+With `--all` it does not, so every calculus gets every `__eo_` built-in. For
+`Hello`, 83 of the 118 `__eo_` programs in `Logos.lean` are reached by nothing:
+the arithmetic, bit-vector, string and list built-ins, for a calculus whose
+only type is `Bool`.
+
+**Prototyped, and it works.** Adding that stage to the `--all` path, keeping
+every `$eo_prog_*` plus the same two names:
+
+| calculus | `Logos.lean` now | with the trim | all generated Lean |
+| --- | ---: | ---: | ---: |
+| `Hello`, no datatypes | 915 | 346 | 2,065 → 1,416 |
+| `Scoped` | 993 | 433 | 2,592 → 1,928 |
+| `Cpc` | 11,026 | 10,978 | 17,349 → 17,174 |
+
+Symbols that are declared and used by no rule survive, as they must, since a
+proof may use them. Checkers generated from the trimmed `Hello` and `Scoped`
+pass their own CI: build, every proof module, regressions, the comparison with
+ethos and regeneration. The trimmed `Cpc` was generated and not built.
+
+The change, in the `all_targets` branch of `run_lean` in
+`tools/eoc/driver.py`, between `model_smt` and `parse_file`:
+
+```python
+programs = re.findall(r'\(program (\$eo_prog_\S+)', final_defs.read_text())
+self.trim_defs(self.binary_path_arg(final_defs),
+               sorted(set(programs)) + ["$eo_nil", "$eo_typeof"], trimmed)
+```
+
+**Why it matters.** This is what is left of the overhead that item 1 was about.
+It is also the part a newcomer reads, since `Logos.lean` is the checker.
+
+## 11. Let an excluded feature win over `:keep`
+
+**The ask:** under `(define-feature datatypes :exclude)`, treat a `:keep` on an
+entry over datatypes as absent, instead of as an error.
+
+**Evidence.** Logos's `smt.eos` marks 26 programs over datatypes `:keep`,
+because its proofs name them. Handing that file to a calculus that excludes
+datatypes stops the compiler:
+
+```
+The semantics of Datatype needs $smtx_datatype_decl_bounded, but the semantics
+says the calculus has no datatypes, with (define-feature datatypes :exclude)
+```
+
+The two files answer different questions. `smt.eos` is the same for every
+calculus and says what its proofs want kept. The calculus's `.eos` says what
+the calculus has. As it stands one `smt.eos` cannot serve both kinds of
+calculus, so the generator edits the project's copy, after which it is no
+longer Logos's file and the profile can only report it as the project's own.
+
+Removing the 26 marks changes nothing for a calculus that has datatypes: the
+Lean of `Hello`, `Scoped`, `Cpc` and `CpcMini` is identical with and without
+them. So Logos could also drop them, which would settle this for now without
+settling the question for the next `smt.eos`.
+
+## 12. Say what was emitted
+
+**The ask:** write down, next to the generated Lean, which types, features and
+operator arities it has. A short JSON or text file would do.
+
+**Evidence.** `install/install-<calc>.sh` finds out by matching Lean text:
+`inductive DatatypeDecl` for datatypes, `UserOp<n>` for arities, the arms of
+`__eo_cmd_step_pop_proven` for scopes, calls of `__eo_mk_premise_list` for
+premise lists. Each is a guess about how eoc writes Lean, and two have been
+wrong before: the datatype check could only answer *yes*, and the indexed
+operator check had to change when the placeholder constructor went. #325 makes
+the output vary in more ways, so there is more to ask. The compiler already
+computes the answer, and `REACHED` in `regress.py` is a list of this kind.
 
 ## Cross-reference
 

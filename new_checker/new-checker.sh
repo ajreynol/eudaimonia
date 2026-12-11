@@ -55,7 +55,11 @@ Options:
 
   --[no-]scopes         rules that discharge assumptions (`scope`/step-pop)
   --[no-]list-premises  rules that gather `:list` premises
-  --[no-]datatypes      algebraic datatypes
+  --[no-]datatypes      algebraic datatypes. --no-datatypes also leaves them out
+                        of the checker, its model and its proofs, by writing
+                        (define-feature datatypes :exclude) in the semantics;
+                        semantics that already say so imply it. Only right if
+                        no proof will use declare-datatypes either
   --[no-]binders        binder-sensitive rules (instantiate, skolemize, ...)
   --[no-]value-ordering a semantics leaning on a total order on values
   --[no-]parser         install the generated parser configuration
@@ -153,6 +157,7 @@ DUMMY_RULE="${DUMMY_RULE:-no}"
 
 FORCE=0
 CLOBBER=0
+DATATYPES_FLAG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --checker) CHECKER="${2:?--checker requires a value}"; shift 2 ;;
@@ -175,8 +180,8 @@ while [ $# -gt 0 ]; do
     --no-scopes) PROFILE_SCOPES=no; shift ;;
     --list-premises) PROFILE_LIST_PREMISES=yes; shift ;;
     --no-list-premises) PROFILE_LIST_PREMISES=no; shift ;;
-    --datatypes) PROFILE_DATATYPES=yes; shift ;;
-    --no-datatypes) PROFILE_DATATYPES=no; shift ;;
+    --datatypes) DATATYPES_FLAG=yes; shift ;;
+    --no-datatypes) DATATYPES_FLAG=no; shift ;;
     --binders) PROFILE_BINDERS=yes; shift ;;
     --no-binders) PROFILE_BINDERS=no; shift ;;
     --value-ordering) PROFILE_VALUE_ORDERING=yes; shift ;;
@@ -305,6 +310,16 @@ if [ -z "${MINI_RULES}" ] && [ -n "${SPEC_DIR}" ] && [ -f "${SPEC_DIR}/mini-rule
   MINI_RULES="$(tr '\n' ' ' < "${SPEC_DIR}/mini-rules" | tr -s ' ')"
 fi
 
+# A specification directory can state its own profile, as it can carry its
+# tests and its mini rules: these are facts about the calculus it describes.
+if [ -n "${SPEC_DIR}" ] && [ -f "${SPEC_DIR}/profile" ]; then
+  # shellcheck source=/dev/null
+  . "${SPEC_DIR}/profile"
+fi
+# The flag is asked for on this run and changes what is generated, so a profile
+# does not undo it.
+PROFILE_DATATYPES="${DATATYPES_FLAG:-${PROFILE_DATATYPES}}"
+
 # The SMT-LIB semantics is the same for every calculus over ordinary SMT-LIB,
 # so one snapshot of Logos's is kept, in defs/, and every run gets it unless a
 # specification or --smt-semantics supplies another. A checker that wants the
@@ -319,6 +334,28 @@ for named in "${SIGNATURE}" "${SEMANTICS}" "${SMT_SEMANTICS}"; do
   }
 done
 
+# Whether the checker has datatypes at all. The compiler takes theories by need,
+# but not datatypes: a proof may declare one whatever its signature says, so
+# going without them is the calculus's to state, in its semantics. The semantics
+# is what the compiler reads, so where it says so that settles the question, and
+# otherwise --no-datatypes writes it there, see below.
+excludes_datatypes() {
+  sed 's/;.*//' "$1" | tr '\n' ' ' \
+    | grep -qE '\([[:space:]]*define-feature[[:space:]]+datatypes[[:space:]]+:exclude[[:space:]]*\)'
+}
+case "${PROFILE_DATATYPES}" in
+  yes|no) ;;
+  *) echo 'error: PROFILE_DATATYPES must be yes or no.' >&2; exit 2 ;;
+esac
+if [ -n "${SEMANTICS}" ] && excludes_datatypes "${SEMANTICS}"; then
+  if [ "${DATATYPES_FLAG}" = yes ]; then
+    echo "error: --datatypes, but ${SEMANTICS} excludes them, with" >&2
+    echo "(define-feature datatypes :exclude). Drop one or the other." >&2
+    exit 2
+  fi
+  PROFILE_DATATYPES=no
+fi
+
 # Print paths relative to the caller when possible, so the suggested commands
 # work both from the repository root and from outside the tool's directory.
 rel() {
@@ -331,7 +368,7 @@ rel() {
 # The digest of the SMT-LIB semantics Logos is verified against, so a generated
 # checker can tell whether the one it was given is that file unmodified. If it
 # is, results Logos proves about SMT-LIB itself are candidates to reuse.
-LOGOS_SMT_DIGEST="97fc216b670eaa5d69c22bc98e7aca5a"
+LOGOS_SMT_DIGEST="64b1ff317d73418ec43a1c6783322a5b"
 
 # Where a generated checker points for the documentation that is not its own.
 # Anything that describes checkers in general -- the anatomy, the design
@@ -425,6 +462,15 @@ fi
 # Substitute the four names into a template. The values are Lean identifiers, a
 # toolchain version and a lowercased identifier, so none of them contains a
 # character sed would read as part of the replacement.
+#
+# A template may hold lines for a calculus with datatypes and others for one
+# without, between marks in comments of the file's own language:
+#
+#   -- $begin datatypes
+#   -- $else datatypes
+#   -- $end datatypes
+#
+# These are the marks the compiler's own templates use. No mark is written out.
 render() {
   local source="$1" out="$2"
   if [ "${CPC_INVARIANTS}" = yes ] && [ -f "${templates_dir}/cpc/${source#pkg/}" ]; then
@@ -433,6 +479,11 @@ render() {
   local template="${templates_dir}/${source}"
   [ -f "${template}" ] || { echo "error: template ${template} is missing." >&2; exit 1; }
   mkdir -p "$(dirname "${out}")"
+  awk -v datatypes="${PROFILE_DATATYPES}" '
+    /[$]begin datatypes/ { skip = (datatypes == "no"); next }
+    /[$]else datatypes/  { skip = (datatypes != "no"); next }
+    /[$]end datatypes/   { skip = 0; next }
+    !skip' "${template}" |
   sed -e "s|@CHECKER@|${CHECKER}|g" \
       -e "s|@CALCULUS@|${CALCULUS}|g" \
       -e "s|@EXE@|${EXE}|g" \
@@ -444,7 +495,7 @@ render() {
       -e "s|@TOOLCHAIN@|${TOOLCHAIN}|g" \
       -e "s|@CPC_INVARIANTS@|${CPC_INVARIANTS}|g" \
       -e "s|@MINI_ENABLED@|${MINI}|g" \
-      "${template}" > "${out}"
+      > "${out}"
 }
 
 # Render a template that is a script, and make it runnable.
@@ -663,6 +714,8 @@ render pkg/Proofs/TypePredicates.lean.in \
        "${DEST}/${CALCULUS}/Proofs/TypePredicates.lean"
 render pkg/Proofs/TypeDefaults.lean.in \
        "${DEST}/${CALCULUS}/Proofs/TypeDefaults.lean"
+render pkg/Proofs/TypeDefaultArms.lean.in \
+       "${DEST}/${CALCULUS}/Proofs/TypeDefaultArms.lean"
 render pkg/Proofs/TypePreservation.lean.in \
        "${DEST}/${CALCULUS}/Proofs/TypePreservation.lean"
 want_theorem() {
@@ -721,6 +774,7 @@ if [ "${MINI}" = "yes" ]; then
     "pkg/Proofs/Invariants/Extra.lean.in:Proofs/Invariants/Extra.lean" \
     "pkg/Proofs/TypePredicates.lean.in:Proofs/TypePredicates.lean" \
     "pkg/Proofs/TypeDefaults.lean.in:Proofs/TypeDefaults.lean" \
+    "pkg/Proofs/TypeDefaultArms.lean.in:Proofs/TypeDefaultArms.lean" \
     "pkg/Proofs/TypePreservation.lean.in:Proofs/TypePreservation.lean" \
     "pkg/ModelWf.lean.in:ModelWf.lean" \
     "pkg/Proofs/RuleSupport/Support.lean.in:Proofs/RuleSupport/Support.lean" \
@@ -832,11 +886,43 @@ if [ -n "${SMT_SEMANTICS}" ]; then
   echo "    $(rel "${DEST}/install/defs/smt.eos")  <- ${SMT_SEMANTICS}"
 fi
 
-# A specification directory can state its own profile, as it can carry its
-# tests and its mini rules: these are facts about the calculus it describes.
-if [ -n "${SPEC_DIR}" ] && [ -f "${SPEC_DIR}/profile" ]; then
-  # shellcheck source=/dev/null
-  . "${SPEC_DIR}/profile"
+# Leaving datatypes out is two edits to the project's copies of the semantics.
+if [ "${PROFILE_DATATYPES}" = no ]; then
+  if ! excludes_datatypes "${DEST}/install/defs/${CALCULUS}.eos"; then
+    cat >> "${DEST}/install/defs/${CALCULUS}.eos" <<'EXCLUDE'
+
+; No proof of this calculus declares a datatype, so the checker, its model and
+; its proofs go without them. The compiler cannot tell from the signature, since
+; a proof may declare one that its signature does not mention.
+(define-feature datatypes :exclude)
+EXCLUDE
+    echo "    $(rel "${DEST}/install/defs/${CALCULUS}.eos")  excludes datatypes"
+  fi
+  # `:keep` says an entry is needed whatever the calculus, and the compiler
+  # refuses one over datatypes where they are excluded. Logos has datatypes, so
+  # its semantics says it of every program over them, where it changes nothing:
+  # what a calculus with datatypes needs of these is taken by need. This does
+  # nothing to a file that does not say it.
+  if [ -f "${DEST}/install/defs/smt.eos" ]; then
+    python3 - "${DEST}/install/defs/smt.eos" "$(rel "${DEST}/install/defs/smt.eos")" <<'UNKEEP'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+entries = re.split(r'\n(?=\()', path.read_text(encoding='utf-8'))
+over_datatypes = re.compile(r'SmtDatatype|\$vsm_(?:Apply|DtCons)\b')
+dropped = 0
+for i, entry in enumerate(entries):
+    if over_datatypes.search(re.sub(r';.*', '', entry)):
+        entries[i], n = re.subn(r'\n  :keep(?=\n)', '', entry, count=1)
+        dropped += n
+if dropped:
+    path.write_text('\n'.join(entries), encoding='utf-8')
+    print('    %s  no longer keeps its %d programs over datatypes' % (sys.argv[2], dropped))
+UNKEEP
+  fi
+elif grep -rqE '^[[:space:]]*\(declare-(rule|const|parameterized-const)' "${DEST}/install/defs" --include='*.eo' \
+  && ! grep -rqE 'declare-datatype|eo::dt_(constructors|selectors)' "${DEST}/install/defs" --include='*.eo'; then
+  echo "    note: the signature mentions no datatypes. If no proof will declare one"
+  echo "          either, --no-datatypes leaves them out of the checker and its proofs."
 fi
 
 # The starter signature is known: one rule, no assumption discharge, no list

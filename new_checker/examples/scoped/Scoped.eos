@@ -7,9 +7,12 @@
 
 (define-symbol => (x y))
 
-; Required whatever the calculus declares: the pipeline asks the semantics which
-; datatype names are reserved even for a calculus with no datatypes. See
-; docs/eoc-requests.md item 1 in Eudaimonia.
+; Which datatype names this calculus keeps for itself. A datatype named with a
+; leading `@` is then no type of the model, so a formula over one has no
+; translation. The convention is that of CPC, which spells its internal names so.
+; It says nothing about a calculus without datatypes, and a semantics that omits
+; it reserves no name. `:keep` says the block stands whatever the signature
+; declares, since what names this program is the compiler.
 (program $eo_to_smt_reserved_datatype_name ((s "String"))
   :keep
   :signature ("String") "Bool"

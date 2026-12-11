@@ -17,18 +17,12 @@
 
 (define-symbol => (x y))
 
-; Required whatever the calculus declares.
-;
-; The pipeline asks the semantics which datatype names are reserved, even for a
-; calculus with no datatypes -- so a signature that has none still has to answer.
-; `:keep` is what says the block stands regardless of what the input declares,
-; since what names this program is the pipeline rather than a symbol of the
-; signature.
-;
-; This is item 1 of docs/eoc-requests.md seen from the other side: the datatype
-; machinery is not optional, so the *semantics* is not allowed to omit it either.
-; Copied from the CPC semantics, where the same block appears for the same
-; reason.
+; Which datatype names this calculus keeps for itself. A datatype named with a
+; leading `@` is then no type of the model, so a formula over one has no
+; translation. The convention is that of CPC, which spells its internal names so.
+; It says nothing about a calculus without datatypes, and a semantics that omits
+; it reserves no name. `:keep` says the block stands whatever the signature
+; declares, since what names this program is the compiler.
 (program $eo_to_smt_reserved_datatype_name ((s "String"))
   :keep
   :signature ("String") "Bool"

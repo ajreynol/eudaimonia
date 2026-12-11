@@ -59,7 +59,9 @@ PROFILE_SCOPES="yes"
 # Rules that gather `:list` premises.
 PROFILE_LIST_PREMISES="yes"
 
-# Algebraic datatypes.
+# Algebraic datatypes. The one answer here that also changes what is generated:
+# `no` leaves them out of the checker, its model and its proofs, by writing
+# (define-feature datatypes :exclude) in the project's semantics.
 PROFILE_DATATYPES="yes"
 
 # Binder-sensitive rules, needing the variable-stability invariant.
@@ -69,7 +71,7 @@ PROFILE_BINDERS="yes"
 PROFILE_VALUE_ORDERING="yes"
 
 # The greatest number of indices an operator takes (0-3; eoc's ladder stops
-# at 3). Unused arities are still emitted, holding a placeholder constructor.
+# at 3). Unused arities are not emitted.
 PROFILE_INDEXED_OPS="3"
 
 # The generated parser configuration.

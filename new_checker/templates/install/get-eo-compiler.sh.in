@@ -31,7 +31,7 @@ cross-check.
 The signature it all compiles is install/defs/@CALCULUS@.eo; run
 install/install-@CALCLOWER@.sh for that.
 
-The compiler revision matches the Logos reference baseline. --tip follows
+The compiler revision is the one the Logos semantics snapshot needs. --tip follows
 Ethos main by default; --branch selects another branch for experiments.
 
 Which commit of that branch gets built is DEV_MODE in this script. Pinned, it
@@ -62,7 +62,8 @@ wget or curl.
 USAGE
 }
 
-# The compiler selected by Logos at c88e4c2d16e9e5da9c5a234552a259092a669219.
+# Ethos main at #325, which emits only the theories a calculus reaches and can
+# leave datatypes out. Logos moves to the same commit in its PR #566.
 # Pinned builds are reproducible. --tip resolves a branch to a concrete commit
 # and records it, but the next tip build may resolve to a different commit.
 # The driver interface is checked before building.
@@ -71,13 +72,12 @@ DEV_MODE=0
 
 ETHOS_BRANCH="main"
 
-# The compiler used by Logos at c88e4c2d16e9e5da9c5a234552a259092a669219.
-#
 # This is not an arbitrary choice of pin. install/defs/smt.eos is a snapshot of
-# Logos's install/defs/smt.eos, tested with this compiler. The semantics format
+# Logos's install/defs/smt.eos, tested with this compiler: it writes `:case` and
+# `:alias`, which no compiler before #325 reads. The semantics format
 # can change, so moving the pin requires reviewing compatibility and running
 # the generator suite. bump-eoc.sh preserves both Logos semantics snapshots.
-ETHOS_VERSION="604726b5e21c392daf3b5002d58a5d48ae121251"
+ETHOS_VERSION="e13c7a42f7a380a074f47eba6ddfc10f8b92644b"
 # ---------------------------------------------------------------------------
 
 # The driver options the pin has to provide. See the note above.
@@ -183,9 +183,9 @@ if [ "${DEV_MODE}" = "1" ]; then
   ##  regenerated identically later.                                      ##
   ##                                                                      ##
   ##  install/defs/smt.eos is a Logos snapshot tested with the pin.      ##
-  ##  The format can change, so a newer compiler may reject it.          ##
-  ##  reject it against a newer compiler. If it does, that is this, not   ##
-  ##  a fault in the signature. See install/README.md.                    ##
+  ##  The format can change, so a newer compiler may reject it. If it     ##
+  ##  does, that is this, not a fault in the signature. See               ##
+  ##  install/README.md.                                                  ##
   ##                                                                      ##
   ##  The lines to pin what this builds are printed at the end.           ##
   ##########################################################################

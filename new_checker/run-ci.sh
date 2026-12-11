@@ -17,11 +17,12 @@ Running the generated CI rather than a bespoke set of commands is deliberate --
 it tests what a user actually gets, and it means a check added there is covered
 here automatically.
 
-Only the small examples are built. CPC is generated and installed but not built:
-that takes minutes and 614 rule files, and nothing about it exercises the
-generator that the small ones do not -- except `--mini`, which is CPC's alone,
-because CPC is the only calculus here whose full package is slow enough for a
-reduced one to earn its keep.
+Only the small examples are built. CPC is generated and installed, but its rule
+files are not built: that takes minutes, and nothing about them exercises the
+generator that the small ones do not. Two things are CPC's alone. `--mini`,
+because it is the only calculus here whose full package is slow enough for a
+reduced one to earn its keep, and the type-default proofs of the theories that
+no small example has.
 
 Options:
   --jobs N     parallel compile jobs (default: all processors)
@@ -98,6 +99,9 @@ cd "${tool_root}"
 # name : calculus : spec : extra options.  Each exists to reach something the
 # others do not; a configuration that duplicates another's coverage is waste,
 # because every one of these is a Lean build.
+#
+# Datatypes are covered three ways: Scoped and Starter have them, the semantics of
+# Hello excludes them itself, and Custom has the generator exclude them.
 CONFIGS=(
   "Basic:Hello:examples/hello:"
   "Scoped:Scoped:examples/scoped:"
@@ -105,7 +109,7 @@ CONFIGS=(
   "NoTheorems:Hello:examples/hello:--theorems none"
   "SomeTheorems:Hello:examples/hello:--theorems nonvacuity,modelwf"
   "Renamed:Hello:examples/hello:--format-name Fmt --no-parser"
-  "Custom:Scoped:examples/scoped:--no-cpc-invariants"
+  "Custom:Scoped:examples/scoped:--no-cpc-invariants --no-datatypes"
 )
 
 if [ "${LIST}" = "1" ]; then
@@ -188,14 +192,17 @@ for cfg in "${CONFIGS[@]}"; do
   echo "  ok ($(( $(date +%s) - start ))s)"
 done
 
-# CPC is generated and installed but not built: minutes, and 614 rule files that
-# exercise the compiler rather than the generator.
+# CPC is generated and installed, and its rule files are not built: that takes
+# minutes and exercises the compiler rather than the generator. The type-default
+# proofs are built, because the compiler gives a calculus only the theories it
+# uses and no configuration above has arithmetic, arrays, bit-vectors, sequences
+# or sets. CPC has them all, so this is what checks the cases for them.
 #
 # It is also the only configuration here that asks for --mini, because it is the
 # only calculus big enough for the reduced package to be worth having. Nothing
 # smaller needs one, so nothing smaller generates one.
 echo
-echo "############ Cpc (generate and install only) ############"
+echo "############ Cpc (install, and the proofs about its theories) ############"
 start=$(date +%s)
 if ./new-checker.sh --checker Big --calculus Cpc --spec examples/cpc \
      --mini --out "${OUT}" >/dev/null; then
@@ -204,7 +211,13 @@ if ./new-checker.sh --checker Big --calculus Cpc --spec examples/cpc \
     n=$(ls "${OUT}/Big/Cpc/Proofs/Rules"/*.lean 2>/dev/null | wc -l)
     if run_logged "Cpc: install --mini" "${OUT}/Big" \
          ./install/install-cpc.sh --mini --jobs "${JOBS}"; then
-      echo "  ok ($(( $(date +%s) - start ))s, ${n} rule files, and CpcMini)"
+      share_verification_deps "${SHARED_VERIFICATION}" "${OUT}/Big/verification" Big
+      if run_logged "Cpc: type defaults" "${OUT}/Big" \
+           ./scripts/build.sh Cpc.Proofs.TypeDefaults CpcMini.Proofs.TypeDefaults; then
+        echo "  ok ($(( $(date +%s) - start ))s, ${n} rule files, and CpcMini)"
+      else
+        echo "  type defaults: FAILED"; failed+=("Cpc/type-defaults")
+      fi
     else
       echo "  install --mini: FAILED"; failed+=("Cpc/mini")
     fi
@@ -217,7 +230,7 @@ fi
 
 echo
 if [ "${#failed[@]}" -eq 0 ]; then
-  echo "==> All ${#CONFIGS[@]} configurations passed, and Cpc generated."
+  echo "==> All ${#CONFIGS[@]} configurations passed, and Cpc installed."
   exit 0
 fi
 echo "==> Failed: ${failed[*]}"

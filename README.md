@@ -142,9 +142,23 @@ must prove, and can inherit. Each is a flag of `new_checker/new-checker.sh`,
 recorded in the generated `install/defs/profile.conf`, and re-checked at install
 time where the compiled output can settle it.
 
-**These flags describe the calculus; they do not configure it.** What a checker
-contains is decided by the signature and by the compiler. `--no-parser` is the
-one that changes what is installed.
+**Two of these flags change what is generated; the rest describe.**
+`--no-datatypes` leaves algebraic datatypes out of the checker and
+`--no-parser` leaves out the parser. Everything else a checker contains is
+decided by the signature, the semantics and the compiler.
+
+The theories need no flag. The compiler takes them by need, so a calculus with
+no arithmetic, arrays or strings has none of them in its model. Datatypes are
+the exception, because a proof may declare one whatever its signature says. So
+you say it, either with `--no-datatypes` or by writing this in the calculus's
+`.eos`, which is also all the flag does to it:
+
+```lisp
+(define-feature datatypes :exclude)
+```
+
+A checker generated that way refuses a proof that uses a datatype, and its
+model, translation and proofs have no datatype cases.
 
 | question | flag | kind |
 | -------- | ---- | ---- |
@@ -153,8 +167,8 @@ one that changes what is installed.
 | How many indices do operators take, at most? | `--indexed-ops N` | **derived** — the compiler emits `UserOp<n>` only for an arity the calculus uses, so the highest one present is the answer |
 | Is `smt.eos` Logos's SMT-LIB semantics, unmodified? | computed | **derived** — by digest |
 | Should the generated parser be installed? | `--[no-]parser` | **declared**, and the only one that is a choice rather than a fact. Nothing emitted says whether a parser *should* exist, so there is nothing to check it against |
-| Does the calculus have algebraic datatypes? | `--[no-]datatypes` | **declared** — the machinery is emitted for every signature, so nothing distinguishes the answers |
-| Are any rules binder-sensitive? | `--[no-]binders` | **declared** — likewise unconditional, and a binder in the signature does not imply a rule reasoning under one |
+| Can a proof use algebraic datatypes? | `--[no-]datatypes` | **derived**, and a switch — the datatype inductives are emitted unless the semantics excludes them |
+| Are any rules binder-sensitive? | `--[no-]binders` | **declared** — the binder machinery is unconditional, and a binder in the signature does not imply a rule reasoning under one |
 | Does the semantics lean on a total order on values? | `--[no-]value-ordering` | **declared** — the same `SmtValueOrder` is emitted either way |
 
 **Derived** answers are checked against the compiled signature and any
@@ -165,7 +179,7 @@ checking something that can only answer one way. `--[no-]parser` is declared for
 a different reason: it is not a fact about the calculus at all but the one
 choice in the file, so there is nothing it could be checked against.
 
-Making those conditional is compiler work, set out in
+What is still asked of the compiler is set out in
 **[docs/eoc-requests.md](docs/eoc-requests.md)**.
 
 ### The proof format is fixed
@@ -494,10 +508,16 @@ generator.
 ## Status
 
 The reference baseline is [Logos `c88e4c2d`](https://github.com/cvc5/logos/tree/c88e4c2d16e9e5da9c5a234552a259092a669219),
-with Ethos `604726b5e21c392daf3b5002d58a5d48ae121251` (on Ethos `main`) and Lean 4.36.0.
+with Ethos `e13c7a42f7a380a074f47eba6ddfc10f8b92644b` (on Ethos `main`) and Lean 4.36.0.
 The CPC example contains 631 rule declarations and compiles to 630 rules
-(`trust` is omitted). Its signature and both semantics snapshots
-come from that Logos revision; the semantics are maintained in Logos.
+(`trust` is omitted). Its signature and `Cpc.eos` come from that Logos revision.
+
+The SMT-LIB semantics and the type-default proofs are newer than the rest.
+This Ethos commit does not compile the `smt.eos` of `c88e4c2d`, so they come
+from [Logos #566](https://github.com/cvc5/logos/pull/566) at `d94e2fd4`, which
+moves Logos to the same commit. **It was open, not merged, on 2026-12-10.** The
+Lean generated for CPC is byte-identical before and after the move. Once it
+merges, compare `new_checker/defs/smt.eos` with what landed.
 
 The generated compiler interface includes `LogosTermOrder` (renamed for the
 checker), `SmtReal`, `SmtSyntax`, `SmtTyping`, and `SmtTranslate`. The shared
@@ -506,14 +526,16 @@ of that boundary; semantic models and proofs live in `verification/`.
 
 `scripts/run-ci.sh` generates seven configurations covering the default CPC
 invariants, the custom-contract opt-out, scopes, list premises, starter rules,
-theorem subsets, renamed formats and disabled parsing. Each runs its generated
+theorem subsets, renamed formats, disabled parsing, and checkers with and
+without datatypes. Each runs its generated
 project's CI. Checks include runtime and proof compilation, regression verdicts,
 Ethos comparison, and regeneration. The installer removes EOC's redundant
 wildcard only when explicit dispatcher branches cover every rule, so the
 rule dispatcher is included in module compilation.
 
-CPC is generated and installed in full and as a mini package. A full CPC proof
-build is intentionally outside this suite. Generated rule proofs still begin as
+CPC is generated and installed in full and as a mini package, and its
+type-default proofs are built, since they are the ones that have a case for each
+theory. A full CPC proof build is intentionally outside this suite. Generated rule proofs still begin as
 `sorry`; no checker is verified merely because it was generated.
 
 ## How this repository is maintained

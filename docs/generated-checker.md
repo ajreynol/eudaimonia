@@ -143,6 +143,7 @@ not establish soundness.
 | `--hygiene-ci` | whether `hygiene` is among the default groups of `scripts/run-ci.sh` |
 | `--theorems LIST` | optional front-end statements: `all`, `none`, or a subset of `translation`, `nonvacuity`, `canonicity`, `modelwf`. The checker seed and its semantic dependencies are always generated. |
 | `--force` / `--clobber` | regenerating over an existing project. `--force` refuses if it holds rule proofs or a git repository; `--clobber` deletes it regardless, and is not recoverable |
+| `--no-datatypes` | no algebraic datatypes in the checker: adds `(define-feature datatypes :exclude)` to `install/defs/<Calculus>.eos` unless it is there, drops `:keep` from the datatype entries of the project's `smt.eos`, and selects the datatype-free text of `Proofs/{StaticTyping,TypeDefaultArms,TypeDefaults}.lean`. Implied by a semantics that already excludes them |
 | profile flags (`--[no-]scopes`, `--[no-]list-premises`, `--[no-]datatypes`, `--[no-]binders`, `--[no-]value-ordering`, `--indexed-ops N`, `--[no-]parser`) | `install/defs/profile.conf`, which the installer re-checks against the compiled signature |
 
 Two things are decided *after* generation, by the install script rather than by

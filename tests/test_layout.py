@@ -100,6 +100,66 @@ class LayoutTests(unittest.TestCase):
                     self.assertIn("import LogicMini.Proofs.CheckerState", mini)
                     self.assertNotIn("import Logic.", mini)
 
+    def test_datatypes_are_left_out_by_flag_or_by_the_semantics(self):
+        generator = self.tool / "new-checker.sh"
+        exclude = "(define-feature datatypes :exclude)"
+        stock = (self.tool / "defs/smt.eos").read_text()
+        # The flag writes the form; a semantics that has it needs no flag.
+        for checker, spec, options, excluded in (
+            ("Kept", "scoped", [], False),
+            ("Dropped", "scoped", ["--no-datatypes"], True),
+            ("Implied", "hello", [], True),
+            ("Both", "hello", ["--no-datatypes"], True),
+        ):
+            with self.subTest(checker=checker):
+                calculus = spec.capitalize()
+                result = self.invoke(generator, "--checker", checker, "--calculus", calculus,
+                                     "--spec", self.tool / "examples" / spec, *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                project = self.tool / "checkers" / checker
+                semantics = (project / f"install/defs/{calculus}.eos").read_text()
+                smt = (project / "install/defs/smt.eos").read_text()
+                profile = (project / "install/defs/profile.conf").read_text()
+                self.assertEqual(semantics.count(exclude), 1 if excluded else 0)
+                self.assertIn(f'PROFILE_DATATYPES={"no" if excluded else "yes"}\n', profile)
+                if excluded:
+                    self.assertLess(smt.count(":keep"), stock.count(":keep"))
+                    self.assertEqual(smt.count("(define-"), stock.count("(define-"))
+                else:
+                    self.assertEqual(smt, stock)
+                for name in ("StaticTyping", "TypeDefaultArms", "TypeDefaults"):
+                    proof = (project / f"{calculus}/Proofs/{name}.lean").read_text()
+                    self.assertNotRegex(proof, r"\$(begin|else|end) datatypes")
+                    if name == "TypeDefaults":
+                        self.assertEqual("type_default_induct" in proof, not excluded)
+
+        # The specification the projects were generated from is untouched.
+        self.assertNotIn(exclude, (self.tool / "examples/scoped/Scoped.eos").read_text())
+        self.assertEqual(stock, (self.tool / "defs/smt.eos").read_text())
+
+        # A specification's own profile can leave them out, and a flag outranks it.
+        spec = self.work / "spec"
+        shutil.copytree(self.tool / "examples/scoped", spec)
+        for checker, said, options, excluded in (
+            ("ByProfile", "no", [], True),
+            ("FlagOff", "yes", ["--no-datatypes"], True),
+            ("FlagOn", "no", ["--datatypes"], False),
+        ):
+            with self.subTest(checker=checker):
+                (spec / "profile").write_text(f'PROFILE_DATATYPES="{said}"\n')
+                result = self.invoke(generator, "--checker", checker, "--calculus", "Scoped",
+                                     "--spec", spec, *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                semantics = self.tool / "checkers" / checker / "install/defs/Scoped.eos"
+                self.assertEqual(exclude in semantics.read_text(), excluded)
+
+        # Asking for datatypes a semantics leaves out is refused before writing.
+        result = self.invoke(generator, "--checker", "Clash", "--calculus", "Hello",
+                             "--spec", self.tool / "examples/hello", "--datatypes")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(exclude, result.stderr)
+        self.assertFalse((self.tool / "checkers/Clash").exists())
+
     def test_force_reports_what_it_refuses_and_regenerates_otherwise(self):
         generator = self.tool / "new-checker.sh"
         common = ["--calculus", "Logic", "--dummy-rule", "--out", "out", "--force"]
