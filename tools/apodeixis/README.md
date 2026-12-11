@@ -179,9 +179,9 @@ would be done rather than of what is being done.
 4. Hand goal 3's result to open question 7. *"Where is the line between the
    invariant core and what a signature contributes"* is this repository's own
    blocker, and it is currently answered from one calculus and its relatives.
-   This is the second one. [`tools/noesis`](../noesis/docs/question-7.md) is
-   what wants it, and the three questions it is watching for are stated there
-   rather than restated here.
+   This is the second one. [`tools/noesis`](../noesis/docs/question-7.md) wanted
+   it for its compiler goal, parked on 2026-12-10, and the three questions it was
+   watching for are stated there rather than restated here.
 
 **The stretch goal.** A generated checker that builds, and checks a hand-carried
 proof of a real Alethe refutation end to end — accompanied by the ledger of
@@ -345,10 +345,9 @@ the modification instead of applying it. Everything written stays under
 artifact, and it has no correspondence channel — a child project is addressed
 through the repository that carries it.
 
-[`tools/noesis`](../noesis/README.md) is the other island. Its goal 1 wants
-what goal 3 here produces, and that is an intellectual debt in one direction and
-nothing more: neither imports from the other, and if either is retired the other
-loses a data point and keeps working.
+[`tools/noesis`](../noesis/README.md) is a sibling, and neither imports from the
+other. Its [parked compiler goal](../noesis/docs/README.md#parked-the-compiler)
+wanted what goal 3 here produces; its current charter does not.
 
 ## The ledger, and the fact that the subject is the parent
 

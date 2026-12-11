@@ -185,7 +185,7 @@ what landed in the seam.
 ## What this feeds
 
 H2, H5 and H7 are the three that bear on the parent's own blocker, and they are
-the three [`tools/noesis`](../../noesis/docs/question-7.md) is watching for —
+the three [`tools/noesis`](../../noesis/docs/question-7.md) was watching for —
 respectively: is the seam's shape invariant or only its name, is the
 derived/declared split a fact about calculi or about the compiler, and what does
 the translation have to be total over. That page states them as questions about
