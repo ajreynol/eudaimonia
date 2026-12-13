@@ -104,7 +104,7 @@ Alethe maintainers: they have not refused, because on this record they have not
 been asked.
 
 **Revisited at the earliest of:** the ask being made and answered either way;
-[noesis question 7](../noesis/docs/question-7.md) wanting the second calculus
+[noesis question 7][noesis-question-7] wanting the second calculus
 for something with a deadline; or **2026-12-01**, by which a person records the
 ask as outstanding or takes the [retirement-unstarted ending](#how-it-ends). The
 date is the one thing here an agent chose rather than read, and is the
@@ -179,9 +179,9 @@ would be done rather than of what is being done.
 4. Hand goal 3's result to open question 7. *"Where is the line between the
    invariant core and what a signature contributes"* is this repository's own
    blocker, and it is currently answered from one calculus and its relatives.
-   This is the second one. [`tools/noesis`](../noesis/docs/question-7.md) wanted
-   it for its compiler goal, parked on 2026-12-10, and the three questions it was
-   watching for are stated there rather than restated here.
+   This is the second one. Noesis's compiler goal, parked on 2026-12-10,
+   called for a second calculus to answer three questions.
+   [Noesis question 7][noesis-question-7]
 
 **The stretch goal.** A generated checker that builds, and checks a hand-carried
 proof of a real Alethe refutation end to end — accompanied by the ledger of
@@ -244,13 +244,13 @@ subject is a calculus somebody else specified — and it is the right one here f
 a second reason available in English rather than Greek: a demonstration is also
 what you subject a machine to when you want to find out what it does under load.
 
-The etymology has a seam with its sibling worth admitting rather than polishing.
-[`tools/noesis`](../noesis/README.md) is νόησις, the grasp of the principles a
-demonstration starts from, and ἀπόδειξις is what proceeds from them; in
+The etymology has a seam with its former sibling worth admitting rather than
+polishing. Noesis is νόησις, the grasp of the principles a demonstration starts
+from, and ἀπόδειξις is what proceeds from them; in
 Aristotle the two are that pair exactly. That reads as a designed relationship
 and it was not one — the names were reserved and chosen for separate reasons,
 and the fit was noticed afterwards. It is recorded because a name whose story
-improves after the fact is worth flagging as such.
+improves after the fact is worth flagging as such. [Noesis](https://github.com/ajreynol/noesis)
 
 **A collision, since resolved.** `Apodeixis` was this repository's placeholder
 checker name in its usage examples — on the front page, in
@@ -345,9 +345,9 @@ the modification instead of applying it. Everything written stays under
 artifact, and it has no correspondence channel — a child project is addressed
 through the repository that carries it.
 
-[`tools/noesis`](../noesis/README.md) is a sibling, and neither imports from the
-other. Its [parked compiler goal](../noesis/docs/README.md#parked-the-compiler)
-wanted what goal 3 here produces; its current charter does not.
+Noesis graduated from Eudaimonia to its own repository. The projects are
+independent. Noesis's former compiler goal called for what goal 3 here produces.
+[Parked compiler goal](https://github.com/ajreynol/noesis/blob/d8320b9c92eea6759723fe11c5d1cee0c07b7df3/docs/README.md#parked-the-compiler)
 
 ## The ledger, and the fact that the subject is the parent
 
@@ -406,3 +406,4 @@ rather than as intention.*
 [names]: https://github.com/ajreynol/kanon/blob/main/docs/glossary.md
 [s7]: https://github.com/ajreynol/epikrisis/blob/main/tools/martyria/docs/stances.md#s7--apodeixiss-pause-and-the-boundary-it-has-chosen
 [manual]: https://github.com/cvc5/ethos/blob/main/user_manual.md
+[noesis-question-7]: https://github.com/ajreynol/noesis/blob/d8320b9c92eea6759723fe11c5d1cee0c07b7df3/docs/question-7.md

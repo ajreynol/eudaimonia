@@ -726,8 +726,8 @@ than making it more complete.
 - [ ] **Use a verified reader in a generated checker.** Generated checkers'
       soundness theorems concern assumptions as parsed. Noesis now proves reader
       agreement on its initial fragments and has a standalone CPC integration
-      with Kairos. The [Noesis roadmap](tools/noesis/docs/spec.md#what-comes-next)
-      tracks the reader work.
+      with Kairos. The standalone project tracks the reader work.
+      [Noesis roadmap](https://github.com/ajreynol/noesis/blob/d8320b9c92eea6759723fe11c5d1cee0c07b7df3/docs/spec.md#what-comes-next)
 
 - [ ] **Check a proof against its original input problem.** The generated
       checker currently ignores `include` and `reference`. The next Noesis

@@ -185,11 +185,12 @@ what landed in the seam.
 ## What this feeds
 
 H2, H5 and H7 are the three that bear on the parent's own blocker, and they are
-the three [`tools/noesis`](../../noesis/docs/question-7.md) was watching for —
+the three Noesis was watching for —
 respectively: is the seam's shape invariant or only its name, is the
 derived/declared split a fact about calculi or about the compiler, and what does
 the translation have to be total over. That page states them as questions about
 the framework; this one states them as loads. They are the same three.
+[Noesis question 7](https://github.com/ajreynol/noesis/blob/d8320b9c92eea6759723fe11c5d1cee0c07b7df3/docs/question-7.md)
 
 The rest — H1, H3, H4, H6 — bear on the framework's own boundary and go no
 further than the ledger and, if a person carries them, `TODO.md`.

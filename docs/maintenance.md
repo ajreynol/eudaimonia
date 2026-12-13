@@ -18,6 +18,10 @@ The implementation, defaults, templates and example specifications are in
 launch the corresponding scripts there. Shared documentation stays in `docs/`,
 regression checks in `tests/`, and child projects in `tools/`.
 
+Noesis began as a child project here and moved to its own repository on
+2026-12-13. [Noesis repository](https://github.com/ajreynol/noesis) ·
+[Final in-tree snapshot](https://github.com/ajreynol/eudaimonia/tree/7912f91a8efe50da93bba69ee048ff1323700b0b/tools/noesis)
+
 **Not the checkers it writes.** A checker you mean to develop belongs in a
 repository of its own; `new_checker/checkers/` here is scratch space and git ignores it.
 

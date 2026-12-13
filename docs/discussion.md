@@ -93,7 +93,7 @@ Nothing is attributed to the Alethe maintainers: they have not refused, because
 on this record they have not been asked.
 
 **Revisited at the earliest of** the ask being made and answered either way,
-[noesis question 7](../tools/noesis/docs/question-7.md) wanting the second
+[noesis question 7](https://github.com/ajreynol/noesis/blob/d8320b9c92eea6759723fe11c5d1cee0c07b7df3/docs/question-7.md) wanting the second
 calculus for something with a deadline, or **2026-12-01**, by which a person
 records the ask as outstanding or takes the retirement-unstarted ending.
 
