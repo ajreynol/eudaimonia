@@ -513,11 +513,11 @@ The CPC example contains 631 rule declarations and compiles to 630 rules
 (`trust` is omitted). Its signature and `Cpc.eos` come from that Logos revision.
 
 The SMT-LIB semantics and the type-default proofs are newer than the rest.
-This Ethos commit does not compile the `smt.eos` of `c88e4c2d`, so they come
-from [Logos #566](https://github.com/cvc5/logos/pull/566) at `d94e2fd4`, which
-moves Logos to the same commit. **It was open, not merged, on 2026-12-10.** The
-Lean generated for CPC is byte-identical before and after the move. Once it
-merges, compare `new_checker/defs/smt.eos` with what landed.
+They come from [Logos #566](https://github.com/cvc5/logos/pull/566), merged at
+`03240ccd`. The `smt.eos` snapshot matches the merged file, and the upstream
+sources of the adapted type-default proofs are identical at the pull request
+head and merge commit. CPC's generated Lean was byte-identical across the
+Ethos update.
 
 The generated compiler interface includes `LogosTermOrder` (renamed for the
 checker), `SmtReal`, `SmtSyntax`, `SmtTyping`, and `SmtTranslate`. The shared

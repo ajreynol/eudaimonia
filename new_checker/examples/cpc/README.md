@@ -41,12 +41,13 @@ All three are copied verbatim from cvc5/logos, the first two at
 | --- | --- | --- |
 | `Cpc.eo` | `install/defs/Cpc.cached.eo` (631 rule declarations) | `c88e4c2d` |
 | `Cpc.eos` | `install/defs/Cpc.eos` | `c88e4c2d` |
-| `../../defs/smt.eos` | `install/defs/smt.eos` | `d94e2fd4`, the head of [Logos #566](https://github.com/cvc5/logos/pull/566) on 2026-12-10 |
+| `../../defs/smt.eos` | `install/defs/smt.eos` | `03240ccd`, merged [Logos #566](https://github.com/cvc5/logos/pull/566) |
 
-`smt.eos` is ahead of the others because the pinned compiler does not accept
-the one at `c88e4c2d`. That request was not merged when it was taken, and a
-squash merge will leave its commit off `main`; compare the file with Logos
-`main` once it lands. The Lean generated for CPC did not change.
+The pinned compiler requires the newer `smt.eos`. The snapshot first came
+from the pull request head, `d94e2fd4`. On 2026-12-13 it matched the file at
+merge commit `03240ccd` byte for byte. The upstream sources for the adapted
+type-default proof templates also have identical Git blobs at both revisions.
+CPC's generated Lean was byte-identical across the Ethos update.
 
 The cached signature is flat because Logos records its include closure that
 way. The generator also accepts ordinary include trees and preserves their

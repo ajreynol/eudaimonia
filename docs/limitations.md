@@ -38,8 +38,7 @@ compatible Mathlib revision.
 The compiler and semantics are pinned, and updating either can invalidate proof
 statements. The current reference is Logos `c88e4c2d` with Ethos `e13c7a42`
 and Lean 4.36.0. `new_checker/defs/smt.eos` and the type-default proofs are
-from Logos #566, which that Ethos commit needs and which was not yet merged on
-2026-12-10. The installer checks the complete generated module set before
+from Logos #566, merged at `03240ccd`. The installer checks the complete generated module set before
 copying files. It also removes redundant dispatcher wildcards when every enum
 constructor has an explicit branch, so all dispatcher modules are compiled in CI,
 and the empty `mutual` block that the compiler writes for a calculus without

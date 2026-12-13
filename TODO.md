@@ -75,10 +75,11 @@ has a `signature/` directory and no way to turn it into Lean.
       Logos #566 at `d94e2fd4`. CPC's generated Lean is byte-identical across
       the move. `smt-drift.yml` now watches `main`, since `ethosEoc3` stopped
       moving on 2026-11-21.
-- [ ] **Re-check `smt.eos` when Logos #566 merges.** It was open on
-      2026-12-10. Compare `new_checker/defs/smt.eos` and the three type-default
-      templates with what lands, and update the provenance in the README and
-      `new_checker/examples/cpc/README.md` to a commit on Logos `main`.
+- [x] **Re-check the snapshots against merged Logos #566.** On 2026-12-13
+      `new_checker/defs/smt.eos` matched the merged file at Logos `03240ccd`
+      byte for byte. The upstream source files for the three adapted proof
+      templates have the same Git blobs at the pull request head and merge
+      commit. See [snapshot provenance](new_checker/examples/cpc/README.md#provenance).
 - [x] **Run the compiler and install what it publishes.**
       `install/install-<calc>.sh` in a generated checker drives
       `driver.py lean` with `--semantics`, `--smt-semantics` and `--calc-name`,
@@ -722,18 +723,17 @@ than making it more complete.
       tracked as item 5 of [docs/eoc-requests.md](docs/eoc-requests.md), which
       is the top of that list.
 
-- [ ] **A verified parser.** The s-expression reader and proof parser are
-      unverified by design, so the soundness theorem is about the assumptions
-      *as parsed*. Verifying them would close the last gap between "this file
-      says X" and "X is unsatisfiable" — and is a substantial project in its own
-      right. Logos has not done it either.
+- [ ] **Use a verified reader in a generated checker.** Generated checkers'
+      soundness theorems concern assumptions as parsed. Noesis now proves reader
+      agreement on its initial fragments and has a standalone CPC integration
+      with Kairos. The [Noesis roadmap](tools/noesis/docs/spec.md#what-comes-next)
+      tracks the reader work.
 
-- [ ] **Check the proof against an original input problem.** Independent of the
-      above and arguably more valuable: today nothing relates a proof's
-      assumptions to the SMT-LIB file they supposedly came from, and `include`
-      and `reference` are ignored. A checker that accepted a problem alongside
-      the proof, and verified the assumptions match, would close a gap the
-      parser work does not.
+- [ ] **Check a proof against its original input problem.** The generated
+      checker currently ignores `include` and `reference`. The next Noesis
+      milestone is to extend Kairos's existing reference check to a theorem
+      about original SMT-LIB text. Use that integration as evidence before
+      deciding how the generator should support reference checking.
 
 - [ ] **A second worked specification that is not CPC.** `new_checker/examples/hello` is
       minimal by design; CPC is enormous. Something in between — one real theory,
