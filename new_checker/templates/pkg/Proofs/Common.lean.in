@@ -173,8 +173,7 @@ theorem eo_typeof_bool_implies_has_bool_type
 theorem eo_has_smt_translation_of_has_bool_type (t : Term) :
   eo_has_bool_type t ->
   eo_has_smt_translation t := by
-  intro hTy
-  intro hNone
+  intro hTy hNone
   rw [eo_has_bool_type] at hTy
   rw [hNone] at hTy
   cases hTy

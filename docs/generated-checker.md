@@ -131,7 +131,7 @@ not establish soundness.
 | `--checker NAME` | the project directory, the Lake package, the executable (lowercased), and `<Calculus>/<Checker>.lean` + `<Checker>Term.lean` |
 | `--calculus NAME` | the calculus library: `<Calculus>.lean` and `<Calculus>/` |
 | `--format-name NAME` | the format library: `<Format>.lean`, `<Format>/Sexp.lean`, `<Format>/Parser.lean`. Defaults to `Eunoia` |
-| `--toolchain VERSION` | `lean-toolchain` |
+| `--toolchain VERSION` | Sets both `lean-toolchain` and `verification/lean-toolchain`. If you change the Lean release, select a matching Mathlib revision in `verification/lakefile.toml`. |
 | `--out DIR` | where the project is written, as `DIR/<Checker>`. Defaults to `new_checker/checkers/` in this repository, which is not kept in git |
 | `--into DIR` | write the project into `DIR` itself: an existing directory holding nothing but `.git` and a licence, such as a repository just created for it. Nothing in it is deleted. Not with `--out`, `--force` or `--clobber` |
 | `--signature` / `--semantics` / `--smt-semantics` | `install/defs/*` |

@@ -36,6 +36,12 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         project = self.tool / "checkers/Local"
         self.assertTrue((project / "lakefile.toml").is_file())
+        toolchain = (project / "lean-toolchain").read_text().strip()
+        self.assertRegex(toolchain, r"^leanprover/lean4:v\d+\.\d+\.\d+$")
+        verification = project / "verification"
+        self.assertEqual((verification / "lean-toolchain").read_text().strip(), toolchain)
+        release = toolchain.split(":")[1]
+        self.assertIn(f'rev = "{release}"', (verification / "lakefile.toml").read_text())
         self.assertTrue((project / "install/defs/MyCalculus.eo").is_file())
         self.assertIn("standalone tool/checkers/Local", result.stdout)
         self.assertFalse((self.work / "checkers").exists())
